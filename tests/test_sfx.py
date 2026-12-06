@@ -1,4 +1,5 @@
-"""Tests for audio_pipeline.generate_sfx (ElevenLabs /v1/sound-generation).
+"""Tests for audio_pipeline.generate_sfx (ElevenLabs /v1/sound-generation)
+and the config.json model-id overrides for sound effects and music.
 
 Network is mocked via urllib.request.urlopen, so the suite runs offline.
 """
@@ -26,6 +27,12 @@ def _fake_urlopen(body=b"ID3fake-mp3"):
 
 
 class TestGenerateSfx(unittest.TestCase):
+    def setUp(self):
+        # Ignore the developer's real ~/.creators-studio/config.json.
+        p = patch.object(audio_pipeline, "_load_config", return_value={})
+        p.start()
+        self.addCleanup(p.stop)
+
     def test_request_shape_and_file_written(self):
         with tempfile.TemporaryDirectory() as d, \
                 patch("urllib.request.urlopen", return_value=_fake_urlopen()) as op:
@@ -39,7 +46,7 @@ class TestGenerateSfx(unittest.TestCase):
             self.assertEqual(body["text"], "a fast whoosh")
             self.assertEqual(body["duration_seconds"], 2.5)
             self.assertTrue(body["loop"])
-            self.assertEqual(body["model_id"], "eleven_text_to_sound_v2")
+            self.assertEqual(body["model_id"], "eleven_text_to_sound_v3")
             self.assertEqual(out.read_bytes(), b"ID3fake-mp3")
             self.assertEqual(r["path"], str(out))
 
@@ -55,6 +62,34 @@ class TestGenerateSfx(unittest.TestCase):
                 with self.assertRaises(SystemExit):
                     audio_pipeline.generate_sfx("x", "k", **kwargs)
             op.assert_not_called()
+
+
+class TestConfiguredModels(unittest.TestCase):
+    """config.json keys swap the model id without a code release."""
+
+    def _sent_model(self, call, config):
+        with tempfile.TemporaryDirectory() as d, \
+                patch.object(audio_pipeline, "_load_config", return_value=config), \
+                patch("urllib.request.urlopen", return_value=_fake_urlopen()) as op:
+            r = call(Path(d) / "out.mp3")
+            sent = json.loads(op.call_args[0][0].data)["model_id"]
+            self.assertEqual(r["model_id"], sent)
+            return sent
+
+    def test_sfx_default_and_override(self):
+        call = lambda out: audio_pipeline.generate_sfx("rain", "k", output_path=out)
+        self.assertEqual(self._sent_model(call, {}), "eleven_text_to_sound_v3")
+        self.assertEqual(
+            self._sent_model(call, {"elevenlabs_sfx_model": "sfx_next"}), "sfx_next")
+
+    def test_music_default_override_and_explicit_arg(self):
+        def call(model_id=None):
+            return lambda out: audio_pipeline.generate_music_elevenlabs(
+                "calm piano", "k", length_ms=5000, model_id=model_id, output_path=out)
+        self.assertEqual(self._sent_model(call(), {}), "music_v2_5")
+        cfg = {"elevenlabs_music_model": "music_next"}
+        self.assertEqual(self._sent_model(call(), cfg), "music_next")
+        self.assertEqual(self._sent_model(call("music_v2"), cfg), "music_v2")
 
 
 if __name__ == "__main__":

@@ -2,6 +2,8 @@
 
 **Status:** Overall music default (via `family_defaults.music` in the registry as of v4.2.1). Won the v3.8.3 12-genre blind A/B bake-off vs Lyria 2 with a 12-0 sweep. Used when user invokes music generation without `--music-source lyria`.
 
+**Model id:** `music_v2_5` (default since v4.9.0, because `music_v1` is removed on 2027-01-31). Override it with `elevenlabs_music_model` in `~/.creators-studio/config.json`. See `skills/create-video/references/audio-pipeline.md` § Model ids and config overrides.
+
 **Hosting providers:** ElevenLabs (`(direct)` sentinel slug). NOT routed through `ReplicateBackend` yet - `audio_pipeline.py` calls the ElevenLabs API directly via the existing helpers. Registered in the model registry so `family_defaults.music` has a target and the multi-model principle is upheld.
 
 ## Capabilities
