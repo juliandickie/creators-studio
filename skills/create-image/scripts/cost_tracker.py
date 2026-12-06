@@ -97,9 +97,12 @@ PRICING = {
     # Reference rates (Creator tier, April 2026; verify against current pricing):
     #   TTS (eleven_v3, eleven_multilingual_v2):   $0.18 per 1k chars
     #   TTS Flash (eleven_flash_v2_5):             $0.09 per 1k chars (about half)
-    #   Music (music_v1):                          $0.005 per second
     #   Voice changer (eleven_multilingual_sts_v2): $0.18 per 1k chars audio
     #   Voice design previews (eleven_ttv_v3):     subscription-only, no PAYG rate
+    # Music and sound effects, from elevenlabs.io/pricing/api read 2026-12-07.
+    # The page prices per product, not per model version.
+    #   Music (music_v2_5):                        $0.15 per minute = $0.0025/s
+    #   Sound effects (eleven_text_to_sound_v3):   $0.12 per minute = $0.002/s
     "elevenlabs/eleven_v3": {
         "per_1k_chars": 0.18,
     },
@@ -109,8 +112,11 @@ PRICING = {
     "elevenlabs/eleven_flash_v2_5": {
         "per_1k_chars": 0.09,
     },
-    "elevenlabs/music_v1": {
-        "per_second": 0.005,
+    "elevenlabs/music_v2_5": {
+        "per_second": 0.0025,
+    },
+    "elevenlabs/eleven_text_to_sound_v3": {
+        "per_second": 0.002,
     },
     "elevenlabs/eleven_multilingual_sts_v2": {
         "per_1k_chars": 0.18,

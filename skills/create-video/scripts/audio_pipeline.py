@@ -28,7 +28,7 @@ audio bed, the seams disappear by construction.
 
 Architecture:
     1. ElevenLabs TTS: POST /v1/text-to-speech/{voice_id} (eleven_v3 model, audio tags)
-    2. Eleven Music: POST /v1/music (music_v1 model, instrumental, length-locked)
+    2. Eleven Music: POST /v1/music (music_v2_5 model, instrumental, length-locked)
     3. FFmpeg mix:    sidechaincompress with apad for full-length ducked output
     4. FFmpeg swap:   -map 0:v -map 1:a -c:v copy lossless audio replacement
     5. Voice Design:  POST /v1/text-to-voice/design + POST /v1/text-to-voice for custom voices
@@ -241,8 +241,12 @@ DEFAULT_MUSIC_SOURCE = "elevenlabs"  # "elevenlabs" | "lyria" - v3.8.3: flipped 
 # Lyria 3-Pro generates up to ~180 s natively. ElevenLabs accepts 3000-300000 ms.
 DEFAULT_MUSIC_LENGTH_MS = 32000
 
-# ElevenLabs Music defaults - music_v1
-DEFAULT_ELEVEN_MUSIC_MODEL = "music_v1"
+# ElevenLabs model defaults. v4.9.0: music_v1 is removed 2027-01-31 and
+# eleven_text_to_sound_v2 on 2027-03-01, so both moved to their replacements.
+# config.json keys elevenlabs_music_model / elevenlabs_sfx_model override these,
+# so the next swap is a config edit, not a release (see _configured_model).
+DEFAULT_ELEVEN_MUSIC_MODEL = "music_v2_5"
+DEFAULT_SFX_MODEL = "eleven_text_to_sound_v3"
 
 # Voice Design defaults - eleven_ttv_v3 (v3-native)
 DEFAULT_TTV_MODEL = "eleven_ttv_v3"
@@ -284,6 +288,11 @@ def _load_config() -> dict:
     except (json.JSONDecodeError, OSError) as e:
         _error_exit(f"failed to read {CONFIG_PATH}: {e}")
         return {}  # unreachable, satisfies linter
+
+
+def _configured_model(key: str, default: str) -> str:
+    """Model id from config.json `key` if set, else `default`."""
+    return _load_config().get(key) or default
 
 
 def _atomic_write_config(config: dict) -> None:
@@ -1059,7 +1068,7 @@ def generate_music_lyria_extended(prompt: str, target_duration_sec: float,
 def generate_music_elevenlabs(prompt: str, api_key: str,
                               length_ms: int = DEFAULT_MUSIC_LENGTH_MS,
                               force_instrumental: bool = True,
-                              model_id: str = DEFAULT_ELEVEN_MUSIC_MODEL,
+                              model_id: str | None = None,
                               output_path: Path | None = None,
                               allow_creators: bool = False) -> dict:
     """Call Eleven Music for an instrumental background bed.
@@ -1086,6 +1095,8 @@ def generate_music_elevenlabs(prompt: str, api_key: str,
     if not allow_creators:
         prompt, removed_terms = strip_named_creators(prompt)
 
+    model_id = model_id or _configured_model("elevenlabs_music_model",
+                                             DEFAULT_ELEVEN_MUSIC_MODEL)
     body = {
         "prompt": prompt,
         "music_length_ms": length_ms,
@@ -1118,9 +1129,6 @@ def generate_music_elevenlabs(prompt: str, api_key: str,
     }
 
 
-DEFAULT_SFX_MODEL = "eleven_text_to_sound_v2"
-
-
 def generate_sfx(prompt: str, api_key: str, duration_s: float | None = None,
                  prompt_influence: float = 0.3, loop: bool = False,
                  output_path: Path | None = None) -> dict:
@@ -1138,7 +1146,8 @@ def generate_sfx(prompt: str, api_key: str, duration_s: float | None = None,
         DEFAULT_OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
         output_path = DEFAULT_OUTPUT_DIR / f"sfx_{time.strftime('%Y%m%d_%H%M%S')}.mp3"
 
-    body = {"text": prompt, "model_id": DEFAULT_SFX_MODEL,
+    model_id = _configured_model("elevenlabs_sfx_model", DEFAULT_SFX_MODEL)
+    body = {"text": prompt, "model_id": model_id,
             "prompt_influence": prompt_influence, "loop": loop}
     if duration_s is not None:
         body["duration_seconds"] = duration_s
@@ -1157,7 +1166,7 @@ def generate_sfx(prompt: str, api_key: str, duration_s: float | None = None,
     return {
         "path": str(output_path),
         "bytes": len(audio_bytes),
-        "model_id": DEFAULT_SFX_MODEL,
+        "model_id": model_id,
         "duration_s": duration_s,
         "prompt_influence": prompt_influence,
         "loop": loop,

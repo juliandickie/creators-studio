@@ -41,6 +41,7 @@ Nano Banana Studio v3.6.3 is a comprehensive Creative Director plugin for AI ima
 | 25 | **Descriptive transcript titles** | v4.5.0 | Transcripts lead with a meaningful title instead of the video filename. `retitle --json <cache> --title "..."` sets the markdown H1 and prefixes output filenames with `<title> - ` (video name kept at the end for search); `transcribe --title` does it in one pass. Re-renders from cache, no API call; `_title`/`_source_name` persisted so re-runs are idempotent. SKILL.md applies a title on every transcription. 5 new tests (222 total). |
 | 26 | **`/create-audio` + sound effects** | v4.7.0 | Fourth top-level skill, for audio with no video: music, sound effects, narration, mix, voice design and cloning. New `sfx` subcommand on ElevenLabs text-to-sound-effects (0.5 to 30 s, seamless loop, prompt influence). Standalone audio rows moved out of `/create-video`. 3 new tests (256 total). |
 | 27 | **`/create-transcript watch` - watch a video** | v4.8.0 | Frames plus the Scribe transcript for a file or URL (yt-dlp), replacing the third-party watch plugin so one fewer plugin loads. Scene-aware frame selection, focus range, cue frames, cached re-watch. 13 new tests (269 total). |
+| 28 | **ElevenLabs model repoint + config overrides** | v4.9.0 | `music_v2_5` and `eleven_text_to_sound_v3` replace `music_v1` (removed 2027-01-31) and `eleven_text_to_sound_v2` (removed 2027-03-01). `elevenlabs_music_model` and `elevenlabs_sfx_model` in config.json swap models without a release. 2 new tests (271 total). |
 
 ---
 

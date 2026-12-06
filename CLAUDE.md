@@ -296,6 +296,8 @@ Previous floor was 3.6+, inherited from the 2023-era `banana-claude` fork. That 
 
 - **v4.2.3 image prompt-rule realignment.** (1) Render literal text INTO finished standalone assets (hero, banner, diagram, social, cover) -- Gemini 3.1 does text well; only suppress text for background plates and logo areas. (2) Reserved logo space must carry NO size, height, or zone -- specifying a dimension makes Gemini render a filled (usually white) rectangle instead of continuing the background. (3) The v3.6.x "prestigious context anchors" + "banned keywords" rules are now fully retired from `SKILL.md` Step 5, `reverse-prompt.md`, `ab-testing.md`, and `abtester.py` (they lagged the `prompt-engineering.md` "Prompt Patterns That Don't Help" supersede). Naming a publication makes Gemini render a literal magazine cover with masthead and gibberish headlines.
 
+- **v4.9.0 ElevenLabs model ids are config-overridable.** `audio_pipeline.py` sends `model_id` explicitly on every music and sound-effect call, because the ElevenLabs API default lags its deprecations. The defaults are `music_v2_5` and `eleven_text_to_sound_v3` (`music_v1` is removed on 2027-01-31, `eleven_text_to_sound_v2` on 2027-03-01). `elevenlabs_music_model` and `elevenlabs_sfx_model` in `~/.creators-studio/config.json` override them through `_configured_model()`, so a future ElevenLabs model swap is a config edit, not a release. TTS (`eleven_v3`) and voice design (`eleven_ttv_v3`) are not covered yet.
+
 ## Upstream tracking
 
 Originally forked from https://github.com/AgriciDaniel/banana-claude (v1.4.1 baseline), now an independent project.

@@ -932,6 +932,20 @@ VEO Lite is now ~4× **cheaper** than Kling at comparable settings. Doesn't chan
 
 **After merge:** remove watch from the outfit marketplace and its README, uninstall it, and delete the interim /watch rule in ~/.claude/CLAUDE.md.
 
+### Session 31 (2026-12-07) - v4.9.0 ElevenLabs model repoint
+
+**Scope:** move off the two ElevenLabs models that retire in early 2027 (flagged by the 2026-12-07 stack-watch digest), and make the next swap a config change.
+
+1. `audio_pipeline.py`: `DEFAULT_ELEVEN_MUSIC_MODEL` is now `music_v2_5` and `DEFAULT_SFX_MODEL` is `eleven_text_to_sound_v3`. A small `_configured_model()` helper reads `elevenlabs_music_model` and `elevenlabs_sfx_model` from config.json first.
+2. Read the current API references before changing anything. Both new models accept every field the script sends. For music that is prompt, `music_length_ms` and `force_instrumental`. For sound effects it is text, `duration_seconds`, `prompt_influence` and `loop`.
+3. `cost_tracker.py` rows repriced from the API pricing page. Docs updated: `audio-pipeline.md` (new "Model ids and config overrides" section), `video-audio.md`, `references/models/elevenlabs-music.md`.
+4. Live checks: a 15 s music bed (48 kHz stereo, peak -1.3 dB), a 2 s whoosh (44.1 kHz stereo, peak -2.3 dB), and a local `mix` over the new 48 kHz bed.
+5. 2 new tests (271 total).
+
+**Session spend:** one 15 s ElevenLabs music call and one 2 s sound effect (subscription credits).
+
+**Not done here:** the weekly model-reference sweep is a stack-watch job, built in a parallel session. TTS (`eleven_v3`) and voice design (`eleven_ttv_v3`) model ids are not config-overridable yet.
+
 ## Expansion Roadmap
 
 See `ROADMAP.md` for the full prioritized feature roadmap.

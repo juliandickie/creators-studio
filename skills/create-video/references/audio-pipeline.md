@@ -39,13 +39,13 @@ v3.8.3 supports two music providers, both first-class. Default is ElevenLabs Mus
 | | **Lyria 2 (alternative)** | **ElevenLabs Music (default, v3.8.3+)** |
 |---|---|---|
 | **Provider** | Google Vertex AI | ElevenLabs |
-| **Model** | `lyria-002` | `music_v1` |
+| **Model** | `lyria-002` | `music_v2_5` (v4.9.0+, override with `elevenlabs_music_model`) |
 | **API endpoint** | `POST {location}-aiplatform.googleapis.com/v1/projects/{project}/locations/{location}/publishers/google/models/lyria-002:predict` | `POST api.elevenlabs.io/v1/music` |
 | **Auth** | Vertex API key (existing - same as VEO) | ElevenLabs API key (existing - same as TTS) |
-| **Audio quality** | 48 kHz / 192 kbps stereo (highest of all 5 candidates tested) | 44.1 kHz / 128 kbps stereo |
+| **Audio quality** | 48 kHz / 192 kbps stereo (highest of all 5 candidates tested) | 48 kHz / 192 kbps stereo (`music_v2_5`, verified 2026-12-07) |
 | **Duration** | Fixed 32.768 seconds | 3,000-600,000 ms (configurable) |
 | **Negative prompt** | ✅ Yes - actively excludes things | ❌ No |
-| **Cost** | $0.06 per call (fixed) | Subscription quota (free on Creator+, ~$0.005/sec PAYG) |
+| **Cost** | $0.06 per call (fixed) | Subscription quota (PAYG list price $0.15/min, about $0.0025/sec, 2026-12-07) |
 | **Generation time** | ~26 seconds | ~22 seconds |
 | **Output format** | base64-encoded WAV inline → transcoded to MP3 by the script | binary MP3 inline |
 
@@ -135,7 +135,7 @@ Google's official docs only document OAuth for Lyria, but spike 4 empirically ve
             │          │            │  ┌──────────────────┐  │  │
             │          │            │  │ ElevenLabs Music │  │  │
             │          │            │  │ POST /v1/music   │  │  │
-            │          │            │  │ music_v1 (def)   │  │  │
+            │          │            │  │ music_v2_5 (def) │  │  │
             │          │            │  └──────────────────┘  │  │
             │          │            └───────────┬────────────┘  │
             │          ▼                        ▼               │
@@ -473,9 +473,21 @@ The reference phrase (`WPM_REFERENCE_PHRASE` in the script) is neutral news-regi
 
 ### Default model and settings
 
-- **Model:** `music_v1`
+- **Model:** `music_v2_5` (see "Model ids and config overrides" below)
 - **Force instrumental:** `true` (always, for narration use cases - vocals would compete with the narrator)
 - **Length:** 3,000ms minimum, 600,000ms (10 min) maximum
+
+### Model ids and config overrides (v4.9.0)
+
+ElevenLabs retires model ids on a schedule, and its API default lags behind the retirements. So the script always sends `model_id`, and two keys in `~/.creators-studio/config.json` override the built-in defaults.
+
+**`elevenlabs_music_model`:** Eleven Music (`POST /v1/music`). Built-in default `music_v2_5`.
+
+**`elevenlabs_sfx_model`:** Sound Effects (`POST /v1/sound-generation`). Built-in default `eleven_text_to_sound_v3`.
+
+To move to a newer model, set the key. No plugin release is needed. Delete the key to go back to the built-in default. An explicit `model_id` argument to `generate_music_elevenlabs()` still wins over the key.
+
+v4.9.0 moved both defaults because ElevenLabs removes `music_v1` on 2027-01-31 and `eleven_text_to_sound_v2` on 2027-03-01 ([models page](https://elevenlabs.io/docs/overview/models#deprecated-models), read 2026-12-07). Both replacements take the same request fields as the models they replace. `music_v2_5` returns 48 kHz / 192 kbps MP3 where `music_v1` returned 44.1 kHz / 128 kbps, and the mix step handles either.
 
 ### Music prompt structure
 

@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.9.0] - 2026-12-07
+
+### Added
+
+- **Config overrides for the ElevenLabs music and sound-effect model ids.** `elevenlabs_music_model` and `elevenlabs_sfx_model` in `~/.creators-studio/config.json` replace the built-in defaults, so the next ElevenLabs model swap is a config edit, not a plugin release. An explicit `model_id` argument to `generate_music_elevenlabs()` still wins over the key. 2 new tests (271 total). The SFX tests now ignore the developer's real config file.
+
+### Changed
+
+- **Music and sound effects moved off retiring ElevenLabs models.** ElevenLabs removes `music_v1` on 2027-01-31 and `eleven_text_to_sound_v2` on 2027-03-01 ([models page](https://elevenlabs.io/docs/overview/models#deprecated-models), read 2026-12-07). ElevenLabs Music (the `/create-video` music bed and `/create-audio music`) now defaults to `music_v2_5`, and `/create-audio sfx` to `eleven_text_to_sound_v3`. Both take the same request fields as the models they replace, so only `model_id` changed. `music_v2_5` returns 48 kHz / 192 kbps MP3 instead of 44.1 kHz / 128 kbps, and the mix step handles either.
+- **Verified against the live API on 2026-12-07.** A 15 s instrumental prompt returned a 15.02 s, 48 kHz stereo MP3 (peak -1.3 dB, mean -18.9 dB, no silent gaps). A 2 s sound effect returned a 2.000 s, 44.1 kHz stereo MP3 (peak -2.3 dB). The music bed also ran through `mix` cleanly.
+- **`cost_tracker.py` nominal ElevenLabs rows repriced** from the [API pricing page](https://elevenlabs.io/pricing/api), read 2026-12-07. `elevenlabs/music_v1` ($0.005/s) is replaced by `elevenlabs/music_v2_5` at $0.0025/s ($0.15/min), and `elevenlabs/eleven_text_to_sound_v3` is new at $0.002/s ($0.12/min).
+
 ## [4.8.0] - 2026-10-15
 
 ### Added
@@ -124,6 +136,7 @@ If the migration produces an unexpected result, users can:
 - **Empirical bake-off** PixVerse V6 vs Kling v3 Std vs VEO 3.1 Standard.
 - **Wire PixVerse into `video_sequence.py`** as a quality-tier alternative - needs a different shape than Kling's `multi_prompt` JSON array (PixVerse uses a single structured prompt + boolean toggle).
 
+[4.9.0]: https://github.com/juliandickie/creators-studio/releases/tag/v4.9.0
 [4.8.0]: https://github.com/juliandickie/creators-studio/releases/tag/v4.8.0
 [4.7.0]: https://github.com/juliandickie/creators-studio/releases/tag/v4.7.0
 [4.6.0]: https://github.com/juliandickie/creators-studio/releases/tag/v4.6.0

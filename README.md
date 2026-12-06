@@ -12,7 +12,7 @@
 Let an AI that's been trained on the best practices for every model write the prompts for you, instead of spending hours teaching yourself to prompt-engineer a moving target.
 
 [![Claude Code Skill](https://img.shields.io/badge/Claude%20Code-Skill-blue)](https://claude.ai/claude-code)
-[![Version](https://img.shields.io/badge/version-4.8.0-coral)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-4.9.0-coral)](CHANGELOG.md)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
 <details>
@@ -493,7 +493,14 @@ creators-studio/                       # Claude Code Plugin
 ## Release History
 
 <details open>
-<summary><b>👀 v4.8.0 (current) - Watch any video with /create-transcript · 2026-10-15</b></summary>
+<summary><b>🔄 v4.9.0 (current) - Newest ElevenLabs music and sound-effect models · 2026-12-07</b></summary>
+
+Music beds and sound effects now use ElevenLabs' newest models, Music v2.5 and SFX v3, before the old ones stop working in early 2027. When ElevenLabs ships the next model, switching to it is a one-line config edit, not a plugin update.
+
+</details>
+
+<details>
+<summary><b>👀 v4.8.0 - Watch any video with /create-transcript · 2026-10-15</b></summary>
 
 Ask Claude to watch a video file or a YouTube, Instagram or TikTok link and it sees the frames and reads an accurate Scribe transcript, lined up by time. Scene-aware frame picking covers the whole video, `--start`/`--end` zooms in, and asking a follow-up question on the same video costs nothing because the download and transcript are reused.
 
