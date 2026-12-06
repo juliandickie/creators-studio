@@ -46,7 +46,7 @@ v3.8.3 supports two music providers, both first-class. Default is ElevenLabs Mus
 | **Duration** | Fixed 32.768 seconds | 3,000-600,000 ms (configurable) |
 | **Negative prompt** | ✅ Yes - actively excludes things | ❌ No |
 | **Cost** | $0.06 per call (fixed) | Subscription quota (PAYG list price $0.15/min, about $0.0025/sec, 2026-12-07) |
-| **Generation time** | ~26 seconds | ~22 seconds |
+| **Generation time** | ~26 seconds | ~4 s for a 15 s clip (`music_v2_5`, one call, 2026-12-07) |
 | **Output format** | base64-encoded WAV inline → transcoded to MP3 by the script | binary MP3 inline |
 
 ### When to use which
