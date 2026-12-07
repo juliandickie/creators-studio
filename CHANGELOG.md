@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.11.1] - 2026-12-07
+
+### Fixed
+
+- **A broken second copy of the image server appeared when you opened Claude Code inside the creators-studio repo.** v4.11.0 registered the server in a root `.mcp.json`, and Claude Code also reads that file as the project's own MCP config, where `${CLAUDE_PLUGIN_ROOT}` is unset (`claude mcp list` warned `Missing environment variables: CLAUDE_PLUGIN_ROOT`). The server is now registered in `.claude-plugin/plugin.json` (`mcpServers`) and the root file is gone. Installed users see no change: the plugin still provides `mcp__plugin_creators-studio_image__*`. `validate_setup.py` checks `plugin.json` instead, and a new test fails if the plugin's server is listed in a root `.mcp.json` again (a developer's own `.mcp.json` is fine) or the registered script path stops existing.
+
 ## [4.11.0] - 2026-12-07
 
 ### Added
@@ -179,6 +185,7 @@ If the migration produces an unexpected result, users can:
 - **Empirical bake-off** PixVerse V6 vs Kling v3 Std vs VEO 3.1 Standard.
 - **Wire PixVerse into `video_sequence.py`** as a quality-tier alternative - needs a different shape than Kling's `multi_prompt` JSON array (PixVerse uses a single structured prompt + boolean toggle).
 
+[4.11.1]: https://github.com/juliandickie/creators-studio/releases/tag/v4.11.1
 [4.11.0]: https://github.com/juliandickie/creators-studio/releases/tag/v4.11.0
 [4.10.0]: https://github.com/juliandickie/creators-studio/releases/tag/v4.10.0
 [4.9.0]: https://github.com/juliandickie/creators-studio/releases/tag/v4.9.0

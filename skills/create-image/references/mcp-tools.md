@@ -1,7 +1,7 @@
 # MCP Tools Reference -- Creators Studio image server
 
 > Server: `skills/create-image/scripts/mcp_server.py` (stdlib Python, stdio), registered
-> by the plugin's `.mcp.json` as `image`. Claude Code shows its tools as
+> as `image` in `.claude-plugin/plugin.json` (`mcpServers`). Claude Code shows its tools as
 > `mcp__plugin_creators-studio_image__<tool>`.
 >
 > Since v4.11.0 it replaces the third-party `@ycse/nanobanana-mcp`. That package (1.1.1,

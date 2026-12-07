@@ -6,7 +6,7 @@ argument-hint: "[generate|edit|chat|slides|social|brand|asset|reverse|book|batch
 
 # Creators Studio -- Creative Director for AI Image Generation
 
-<!-- Image MCP server: scripts/mcp_server.py, registered by the plugin's .mcp.json (v4.11.0+) -->
+<!-- Image MCP server: scripts/mcp_server.py, registered in .claude-plugin/plugin.json (v4.11.1+) -->
 <!-- For video generation, see the /create-video skill (skills/create-video/SKILL.md) -->
 <!-- Conflict note: This skill uses /create-image command. If original creators-studio plugin
      is also installed, Claude will see duplicate skills. Users must uninstall one. -->

@@ -57,7 +57,7 @@ This repo follows the official Claude Code plugin layout:
 - `gemini-3.1-flash-lite-image` - **Active.** Nano Banana 2 Lite. 1K only, fastest. Google's replacement for 2.5 Flash Image.
 - `gemini-2.5-flash-image` - **Retiring.** Shuts down 2027-03-15. No script pins it.
 - `gemini-3.1-flash-image-preview` and `gemini-3-pro-image-preview` - **Shut down 2026-06-25.** Do not use. The 3.1 preview id still answered on 2026-12-07, but can stop at any time.
-- The plugin ships its own image MCP server since v4.11.0 (`skills/create-image/scripts/mcp_server.py`, registered by `.mcp.json`). It replaced `@ycse/nanobanana-mcp` 1.1.1, which only accepted the two shut-down preview ids. Never re-introduce a third-party image MCP that pins model ids.
+- The plugin ships its own image MCP server since v4.11.0 (`skills/create-image/scripts/mcp_server.py`, registered in `.claude-plugin/plugin.json` `mcpServers`). It replaced `@ycse/nanobanana-mcp` 1.1.1, which only accepted the two shut-down preview ids. Never re-introduce a third-party image MCP that pins model ids.
 
 ## How to test changes
 
@@ -107,8 +107,7 @@ This repo follows the official Claude Code plugin layout:
 | `skills/create-image/presets/*.json` | 12 example brand guide presets. Copy to `~/.creators-studio/presets/` (v4.2.2+; auto-migrates from `~/.banana/presets/`). |
 | `skills/create-image/scripts/slides.py` | Slide deck batch generation (generate, estimate, template subcommands). |
 | `skills/create-image/scripts/generate.py` | Direct Gemini API generation, and the shared Gemini helpers: `post_gemini()` (retries 429/500/503, key in the `x-goog-api-key` header), `resolve_api_key()`, `image_ext()` (file extension from image bytes; Gemini returns JPEG). v4.11.0: up to 14 `--reference-image`, optional `history` for multi-turn. Uses urllib.request (stdlib). |
-| `skills/create-image/scripts/mcp_server.py` | **v4.11.0** The plugin's own image MCP server (stdio JSON-RPC, stdlib only), registered by the root `.mcp.json`. Tools: `generate_image`, `edit_image`, `chat` (multi-turn, keeps thoughtSignature parts), `describe_image` (text model, `gemini-4-neon`). Wraps `generate.py`/`edit.py`; captures their stdout errors as `isError` results. Replaced `@ycse/nanobanana-mcp`. |
-| `.mcp.json` | **v4.11.0** Registers `mcp_server.py` as the plugin's `image` MCP server via `${CLAUDE_PLUGIN_ROOT}`. |
+| `skills/create-image/scripts/mcp_server.py` | **v4.11.0** The plugin's own image MCP server (stdio JSON-RPC, stdlib only), registered in `.claude-plugin/plugin.json` `mcpServers` (v4.11.1+). Tools: `generate_image`, `edit_image`, `chat` (multi-turn, keeps thoughtSignature parts), `describe_image` (text model, `gemini-4-neon`). Wraps `generate.py`/`edit.py`; captures their stdout errors as `isError` results. Replaced `@ycse/nanobanana-mcp`. |
 | `skills/create-image/scripts/edit.py` | Direct Gemini API fallback for editing. Uses urllib.request (stdlib). |
 | `skills/create-image/scripts/replicate_generate.py` | Replicate API fallback for generation. Uses urllib.request (stdlib). |
 | `skills/create-image/scripts/replicate_edit.py` | Replicate API fallback for editing. Uses urllib.request (stdlib). |
@@ -204,6 +203,7 @@ Previous floor was 3.6+, inherited from the 2023-era `banana-claude` fork. That 
 - NEVER mention "logo" in Presentation mode prompts -- the model generates unwanted logo artifacts. Describe the area as "clean negative space" instead. Logos are composited in presentation software.
 - Brand Style Guide fields in presets are optional -- old presets without them continue to work.
 - Fallback chain: the plugin's image MCP server (primary; same code as generate.py/edit.py) -> Direct Gemini API scripts -> Replicate.
+- **v4.11.1 MCP servers go in `plugin.json`, never a root `.mcp.json`.** Claude Code also reads a root `.mcp.json` as the project's own MCP config, for any session opened in the repo or a worktree under it. There `${CLAUDE_PLUGIN_ROOT}` is unset, so v4.11.0 showed a broken `image` project server (`Missing environment variables: CLAUDE_PLUGIN_ROOT`). `tests/test_mcp_server.py` guards both halves.
 - **v3.7.1 audio architecture**: For multi-clip stitched VEO sequences that need narration or seam-free music, use `elevenlabs_audio.py pipeline` to replace the entire audio bed instead of relying on VEO's emergent audio. VEO's clip-locked music intro/outro envelopes create audible seams when concatenated; the v3.7.1 pipeline replaces them with a single continuous track. See `skills/create-video/references/elevenlabs-audio.md`.
 - **v3.7.1 narration line-length rule**: For VEO native narration, target line word count = `duration_seconds × (voice_wpm / 60)`. ~16 words for an 8s clip at native VEO narrator pace (~120 wpm). Shorter lines trigger a known failure mode where VEO sings the line to fill time. Per-voice WPM differs (Daniel ~137, Nano Banana Narrator ~159) - see F8 in `references/video-audio.md`.
 - **v3.7.1 narrator + visible character constraint**: When a human is visible in the VEO frame, prompting `"A narrator says..."` will cause VEO to lip-sync them to the line regardless of `NOT speaking, mouth closed` constraints. Workarounds: (a) frame the human without face visible, (b) use the v3.7.1 audio replacement pipeline to override VEO's lip-synced audio. See F1-F2 in `references/video-audio.md`.

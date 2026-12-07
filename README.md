@@ -12,7 +12,7 @@
 Let an AI that's been trained on the best practices for every model write the prompts for you, instead of spending hours teaching yourself to prompt-engineer a moving target.
 
 [![Claude Code Skill](https://img.shields.io/badge/Claude%20Code-Skill-blue)](https://claude.ai/claude-code)
-[![Version](https://img.shields.io/badge/version-4.11.0-coral)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-4.11.1-coral)](CHANGELOG.md)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
 <details>
@@ -402,9 +402,8 @@ Creators Studio is model-agnostic - models are swapped in and out based on empir
 ```
 creators-studio/                       # Claude Code Plugin
 ├── .claude-plugin/
-│   ├── plugin.json                    # Plugin manifest
+│   ├── plugin.json                    # Plugin manifest (also registers the image MCP server)
 │   └── marketplace.json               # Marketplace catalog
-├── .mcp.json                          # Registers the plugin's image MCP server (v4.11.0+)
 ├── skills/create-image/               # Image skill
 │   ├── SKILL.md                       # Creative Director orchestrator (~270 lines)
 │   ├── references/                    # 19 reference guides, loaded on demand
@@ -493,7 +492,14 @@ creators-studio/                       # Claude Code Plugin
 ## Release History
 
 <details open>
-<summary><b>🍌 v4.11.0 (current) - Nano Banana 2.1 image model · 2026-12-07</b></summary>
+<summary><b>🔧 v4.11.1 (current) - Image server fix for plugin developers · 2026-12-07</b></summary>
+
+Opening Claude Code inside the creators-studio repo no longer starts a broken second copy of the image server. Installed users see no change.
+
+</details>
+
+<details>
+<summary><b>🍌 v4.11.0 - Nano Banana 2.1 image model · 2026-12-07</b></summary>
 
 Images now come from Google's Nano Banana 2.1, which renders text more cleanly, keeps characters consistent across edits, and costs about half as much per image as Nano Banana 2. The plugin now ships its own image server, so no third-party package can pin you to a model Google has retired, and multi-turn chat sessions keep your character on model.
 
