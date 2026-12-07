@@ -148,3 +148,27 @@ None. The scratchpad held only probe images, third-party npm tarballs read for l
 
 - **Ponytail review loop:** should it become a standing rule for creators-studio work, written into the repo CLAUDE.md, or stay per request?
 - **Old branches:** the local branches `claude/competent-elion-15e3fd`, `claude/elevenlabs-new-models-fe71d6` and `docs/session-handoff-2026-07-27` belong to other sessions. Keep them or clean them up?
+
+## Kickoff prompt for the next session
+
+```
+Working directory: /Users/juliandickie/code/creators-studio-project (workspace, not a git repo). The plugin repo is creators-studio/ (GitHub juliandickie/creators-studio). Do branch work in a worktree under creators-studio/.claude/worktrees/, never in the main checkout.
+
+READ FIRST, in order, and treat those over any assumption:
+1. creators-studio/docs/SESSION-HANDOFF-2026-12-07-nano-banana.md
+2. CLAUDE.md (workspace) and creators-studio/CLAUDE.md
+3. creators-studio/PROGRESS.md, session 32 (three parts)
+4. creators-studio/docs/dev-notes/2026-12-07-gemini-image-api-findings.md
+
+State (verified 2026-12-07 12:55 AEST, session 0b99d5d9-c32e-4164-b940-68d4584d25fc):
+- main = 5ab7174 (v4.11.1), pushed. Releases v4.11.1 (Latest) and v4.11.0 published. No open PRs.
+- Image default is gemini-nano-banana-2.1. The plugin's own image MCP server is skills/create-image/scripts/mcp_server.py, registered in .claude-plugin/plugin.json mcpServers. The installed plugin is creators-studio@outfit 4.11.1. The old nanobanana-mcp is removed.
+- DONE: model swap, own MCP server (generate, edit, chat, describe), real file formats, 14 reference images, .mcp.json fix.
+- OPEN (ranked in the handoff): move abtester/slides/social/brandbook onto post_gemini() with a non-exiting error variant; pin the Nano Banana 2.1 model cards in dev-docs/; live-test gemini-3.1-flash-lite-image; decide on gemini-3-pro-image.
+
+DO NOT TOUCH (other sessions' work, not yours to redo): the untracked docs/dev-notes/2026-06-05-create-video-field-gaps.md in the main checkout; the worktree .claude/worktrees/competent-elion-15e3fd; the local branches claude/competent-elion-15e3fd, claude/elevenlabs-new-models-fe71d6 and docs/session-handoff-2026-07-27.
+
+Standing rules: verify by looking at real output (open the generated image, read the live API reply), never a status line. Run a /ponytail:ponytail-review after every step and fix everything it finds until it comes back clean. Sonnet subagents for fan-out. Never push, merge, tag or release without Julian's go. No em or en dashes, no colons in headings.
+
+First action: read the handoff, confirm `git -C creators-studio log --oneline -1 origin/main` shows 5ab7174, then ask Julian which open item to start.
+```
