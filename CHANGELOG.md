@@ -19,7 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Replicate fallback moved to `google/nano-banana-2.1`.** It takes the same inputs as `google/nano-banana-2` but has no `512`, so `replicate_generate.py` and `replicate_edit.py` now accept `1K`, `2K` and `4K` only.
 - **`gemini-2.5-flash-image` is no longer pinned anywhere.** Google shuts it down on 2027-03-15. Pricing tables and docs now name `gemini-3.1-flash-lite-image` (Nano Banana 2 Lite, 1K only, not tuned for multiple reference images or multi-turn editing) as the budget option.
 - **Image prices corrected from Google's and Replicate's model pages.** Nano Banana 2.1 costs $0.0336 (1K), $0.0504 (2K) and $0.113 (4K) per image, about half the Nano Banana 2 price. None of the current models has a free tier. `batch.py`, `slides.py`, `brandbook.py`, `content_pipeline.py` and `abtester.py` now take prices from `cost_tracker.py` instead of keeping their own copies. `batch.py` and `slides.py` use its `_lookup_cost()`, so a batch CSV row that still names `gemini-3.1-flash-image-preview` gets that model's real price ($0.067 at 1K), not the cheaper 2.1 price. The video storyboard frame cost and the docs use the new numbers. The registry's old Nano Banana 2 rates ($0.002 per 1K image on Gemini, $0.003 on Replicate) were 22 to 34 times too low.
-- **Model registry.** New `nano-banana-2.1` entry is the image `family_defaults` model. `nano-banana-2` stays registered on the GA id `gemini-3.1-flash-image`, the only current model with `512` output. 16 new tests (287 total) cover shut-down image slugs in the registry, image prices, the Replicate list output, file naming, storyboard frames, multi-turn history and the MCP server.
+- **Model registry.** New `nano-banana-2.1` entry is the image `family_defaults` model. `nano-banana-2` stays registered on the GA id `gemini-3.1-flash-image`, the only current model with `512` output. 16 new tests (288 total after merging v4.10.0) cover shut-down image slugs in the registry, image prices, the Replicate list output, file naming, storyboard frames, multi-turn history and the MCP server.
 
 - **Shared Gemini request code.** `generate.py` now holds `post_gemini()` (retries HTTP 429, 500 and 503; sends the key in the `x-goog-api-key` header instead of the URL) and `resolve_api_key()`; `edit.py` and the MCP server use them instead of their own copies.
 - **`/create-image setup` only saves the key** to `~/.creators-studio/config.json`. It no longer registers an MCP server in `~/.claude/settings.json`; `--remove` cleans up the legacy `nanobanana-mcp` entry, and `validate_setup.py` notes one if it is still registered.
@@ -35,6 +35,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Upgrade note
 
 - **Remove the old image server** if you registered it before v4.11.0: `claude mcp remove nanobanana-mcp`. Otherwise Claude sees two sets of image tools, and the old set can only call shut-down models.
+
+## [4.10.0] - 2026-12-07
+
+### Changed
+
+- **Narration defaults to ElevenLabs Eleven v4** (`eleven_v4`). ElevenLabs recommends it over v3 for almost every case, at the same $0.08 per 1,000 characters. Audio tags, ellipses and capitalization still work. v4 uses only stability and similarity, and it accepts the plugin's `style` and `use_speaker_boost` settings without error. Voices can sound different on v4, so `--model eleven_v3` still gives the previous model. Live check 2026-12-07: two designed voices read the same 33-word script on v3 and v4. Measured and saved v4 WPM for the four saved voices. The three with a v3 figure moved by 6% or less, and one voice came out about 4 dB quieter.
+- **Transcripts default to Scribe v3** (`scribe_v3`). Same endpoint, fields, response shape and $0.20/hour price as v2, with fewer word errors per ElevenLabs. `--model scribe_v2` still works. Live check 2026-12-07: two 14 s clips with a known script came back word for word (33 of 33), with the keyterms "Medit" and "iTero" right. A video first transcribed with v2 makes one new Scribe call on its next `watch`, because the cache is matched by model.
+- **Registry and cost table.** New `scribe-v3` entry, now the `transcription` family default. `cost_tracker.py` ElevenLabs rows repriced from the [API pricing page](https://elevenlabs.io/pricing/api), read 2026-12-07: $0.08 per 1,000 characters for v4, v3 and Multilingual v2, $0.04 for Flash, and the voice changer at $0.12 per minute. `scribe-v3` added in subscription mode.
+
+### Fixed
+
+- **`/create-transcript watch` could reuse the wrong model's transcript.** A cached transcript with no `_model` field was treated as the current default model. Those caches predate v4.6.0 and all came from `scribe_v2`, so with v3 as the default they would have been reused as v3 transcripts. They now count as `scribe_v2`. 1 new test (272 total).
 
 ## [4.9.0] - 2026-12-07
 
@@ -168,6 +180,7 @@ If the migration produces an unexpected result, users can:
 - **Wire PixVerse into `video_sequence.py`** as a quality-tier alternative - needs a different shape than Kling's `multi_prompt` JSON array (PixVerse uses a single structured prompt + boolean toggle).
 
 [4.11.0]: https://github.com/juliandickie/creators-studio/releases/tag/v4.11.0
+[4.10.0]: https://github.com/juliandickie/creators-studio/releases/tag/v4.10.0
 [4.9.0]: https://github.com/juliandickie/creators-studio/releases/tag/v4.9.0
 [4.8.0]: https://github.com/juliandickie/creators-studio/releases/tag/v4.8.0
 [4.7.0]: https://github.com/juliandickie/creators-studio/releases/tag/v4.7.0

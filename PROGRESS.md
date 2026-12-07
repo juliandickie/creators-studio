@@ -946,6 +946,18 @@ VEO Lite is now ~4× **cheaper** than Kling at comparable settings. Doesn't chan
 
 **Not done here:** the weekly model-reference sweep is a stack-watch job, built in a parallel session. TTS (`eleven_v3`) and voice design (`eleven_ttv_v3`) model ids are not config-overridable yet.
 
+### Session 31, part 2 (2026-12-07) - v4.10.0 Eleven v4 narration and Scribe v3
+
+**Scope:** Julian chose to keep the v4.9.0 config overrides, move narration to `eleven_v4` and transcripts to `scribe_v3`, and get a report on the non-ElevenLabs models before changing them.
+
+1. Checked `/v1/models` on the live account: `eleven_v4` has `can_do_text_to_speech`, so it works on the TTS endpoint the plugin calls. Read the Eleven v4 guide: only stability and similarity apply, voices can sound different, and cross-language output loses the source accent.
+2. Live v3 against v4 samples for two designed voices (33-word script with a tag and numbers). v4 accepted the existing voice settings. One voice came out about 4 dB quieter on v4.
+3. After Julian listened and approved, re-measured and saved v4 WPM for all four saved voices with `voice-measure` (dated 2026-12-07). The three with a v3 figure moved by 6% or less (0%, -1.6%, +5.5%), and the fourth had no earlier figure. The config was backed up first to `~/.creators-studio/config.json.bak-2026-12-07-before-v4-wpm`.
+4. `scribe_v3` checked on the v4 samples: word for word with keyterms. Fixed `watch.find_cached`, which treated a cache with no `_model` as the current default.
+5. Non-ElevenLabs audit by a Sonnet subagent, spot-checked: `gemini-3.1-flash-image-preview` (the direct-API image default) was shut down by Google on 2026-06-25, replacement `gemini-nano-banana-2.1`. `gemini-2.5-flash-image` shuts down 2027-03-15. The agent's claim that `google/veo-3.1-lite` was gone from Replicate was wrong: the API lists it.
+
+**Session spend:** four short TTS samples, four WPM measurements, three 14 s Scribe calls (subscription credits).
+
 ### Session 32 (2026-12-07) - v4.11.0 Nano Banana 2.1 image models
 
 **Scope:** move the image models off ids Google has shut down or is retiring, then test them live. Started from a 2026-12-07 model audit.
@@ -970,7 +982,7 @@ VEO Lite is now ~4× **cheaper** than Kling at comparable settings. Doesn't chan
 4. Retry loops in `generate.py` and `edit.py` merged into `post_gemini()`; the key moved from the URL query to the `x-goog-api-key` header.
 5. `setup_mcp.py` saves the key only; `validate_setup.py` checks `.mcp.json` and notes a legacy `nanobanana-mcp` registration.
 6. The review loop on the server found three issues, all fixed: chat history stored the model's reply as the user's turn (so earlier instructions were lost), the tools would upload any file (now images only), and a non-object JSON line could end the server. Re-verified live with a two-turn owl chat.
-7. 287 tests pass.
+7. 288 tests pass (after merging v4.10.0 from main).
 
 **Spend, part 2:** about ten 1K Gemini images (about $0.35) and a few text calls.
 

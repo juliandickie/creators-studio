@@ -104,6 +104,14 @@ class TestTranscript(unittest.TestCase):
             self.assertIsNone(watch.find_cached(Path(d), "clip.mp4", "scribe_v2_medical"))
             self.assertIsNone(watch.find_cached(Path(d) / "missing", "clip.mp4", "scribe_v2"))
 
+    def test_cache_without_model_counts_as_scribe_v2(self):
+        # Pre-4.6.0 caches have no _model and were all scribe_v2, so they must
+        # not be reused for a scribe_v3 request now that v3 is the default.
+        with tempfile.TemporaryDirectory() as d:
+            (Path(d) / "old.json").write_text(json.dumps({"_source_name": "clip.mp4"}))
+            self.assertIsNone(watch.find_cached(Path(d), "clip.mp4", "scribe_v3"))
+            self.assertEqual(watch.find_cached(Path(d), "clip.mp4", "scribe_v2").name, "old.json")
+
 
 class TestUrl(unittest.TestCase):
     def test_is_url(self):

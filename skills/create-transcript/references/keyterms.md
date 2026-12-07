@@ -1,13 +1,13 @@
 # Keyterm Prompting
 
-Scribe v2 can be biased toward specific words and phrases so brand, product, and
+Scribe (v3 and v2) can be biased toward specific words and phrases so brand, product, and
 person names come back spelled correctly instead of mangled. This is the single
 biggest accuracy win for domain content - "StoryBrand" instead of "story brand",
 "Medit" instead of "meddit", "Al-Hassiny" instead of "al hassini".
 
 ## How it reaches the API
 
-`keyterms` is sent to `scribe_v2` as repeated multipart fields (one per term).
+`keyterms` is sent to Scribe as repeated multipart fields (one per term).
 Rules enforced client-side by `sanitize_keyterms` before sending, so a bad term
 can never 400 the whole request:
 

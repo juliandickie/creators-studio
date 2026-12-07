@@ -316,7 +316,7 @@ Claude acts as Creative Director for every call - selecting domain modes, constr
 
 | Command | Description |
 |---------|-------------|
-| `/create-transcript <file>` | **v4.3.0** Transcribe audio/video via ElevenLabs Scribe v2 with smart default formats |
+| `/create-transcript <file>` | **v4.3.0** Transcribe audio/video via ElevenLabs Scribe v3 with smart default formats |
 | `/create-transcript <file> --formats md,srt,vtt,json` | **v4.3.0** Choose outputs (`all` for every format; JSON cache always written) |
 | `/create-transcript <file> --keyterm-set dental` | **v4.4.0** Activate a named keyterm set (per-category vocab from config) on this video only |
 | `/create-transcript <file> --keyterms "Medit,iTero,iDD"` | **v4.3.0** Add ad-hoc bias terms for this run (one-offs, union on top of any set) |
@@ -454,11 +454,11 @@ creators-studio/                       # Claude Code Plugin
 ├── skills/create-transcript/          # v4.3.0 Transcript skill (speech-to-text)
 │   ├── SKILL.md                       # Transcript Creative Director orchestrator
 │   ├── scripts/
-│   │   ├── transcribe.py              # Scribe v2 CLI: prep, upload, cache, render, rename, cost, status
+│   │   ├── transcribe.py              # Scribe CLI: prep, upload, cache, render, rename, cost, status
 │   │   ├── formats.py                 # Pure renderers: JSON → md/srt/vtt/chapters/txt
 │   │   └── watch.py                   # v4.8.0 watch: yt-dlp download, scene/uniform frames, report
 │   └── references/
-│       ├── scribe-models.md           # Scribe v2 roster, endpoint, constraints, billing
+│       ├── scribe-models.md           # Scribe roster, endpoint, constraints, billing
 │       ├── transcript-formats.md      # The 5 formats, timecodes, turn vs cue grouping
 │       └── keyterms.md                # Keyterm prompting + recommended standing list
 ├── scripts/                           # v4.2.0+ shared provider abstraction (plugin-root)
@@ -496,6 +496,13 @@ creators-studio/                       # Claude Code Plugin
 <summary><b>🍌 v4.11.0 (current) - Nano Banana 2.1 image model · 2026-12-07</b></summary>
 
 Images now come from Google's Nano Banana 2.1, which renders text more cleanly, keeps characters consistent across edits, and costs about half as much per image as Nano Banana 2. The plugin now ships its own image server, so no third-party package can pin you to a model Google has retired, and multi-turn chat sessions keep your character on model.
+
+</details>
+
+<details>
+<summary><b>🎙️ v4.10.0 - Eleven v4 narration and Scribe v3 transcripts · 2026-12-07</b></summary>
+
+Narration and transcripts now run on ElevenLabs' newest voice and speech-to-text models, at the same price. That means ElevenLabs' most expressive voice model and transcripts with fewer errors, with the previous models still one flag away.
 
 </details>
 

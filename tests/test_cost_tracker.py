@@ -172,13 +172,16 @@ class TestSubscriptionBilling(unittest.TestCase):
     cost rather than a fabricated per-minute rate, and never triggers the
     unknown-model image-pricing fallback."""
 
-    def test_scribe_v2_costs_zero(self):
-        self.assertEqual(cost_tracker._lookup_cost("scribe-v2", "50s"), 0.0)
+    # scribe-v3 is the default since v4.10.0, so its row must exist too.
+    def test_scribe_costs_zero(self):
+        for model in ("scribe-v3", "scribe-v2"):
+            self.assertEqual(cost_tracker._lookup_cost(model, "50s"), 0.0)
 
-    def test_scribe_v2_is_a_known_model(self):
+    def test_scribe_models_are_known(self):
         # Known key → no partial-match / unknown-model fallback path.
-        self.assertIn("scribe-v2", cost_tracker.PRICING)
-        self.assertTrue(cost_tracker.PRICING["scribe-v2"].get("subscription"))
+        for model in ("scribe-v3", "scribe-v2"):
+            self.assertIn(model, cost_tracker.PRICING)
+            self.assertTrue(cost_tracker.PRICING[model].get("subscription"))
 
 
 if __name__ == "__main__":

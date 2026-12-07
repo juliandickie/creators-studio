@@ -37,6 +37,7 @@ DEFAULT_CHAPTER_MIN_GAP = 2.0  # seconds of silence that starts a new chapter
 # Human labels for the API model_id recorded in the cache as `_model`.
 # Kept here (not imported from transcribe.py) so this module stays pure.
 ENGINE_LABELS = {
+    "scribe_v3": "ElevenLabs Scribe v3",
     "scribe_v2": "ElevenLabs Scribe v2",
     "scribe_v2_medical": "ElevenLabs Scribe v2 Medical",
 }

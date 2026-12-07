@@ -98,23 +98,25 @@ PRICING = {
     # values below are nominal rates used to compute "credits-equivalent USD"
     # for users who want to see what a generation WOULD cost at PAYG rates.
     #
-    # Reference rates (Creator tier, April 2026; verify against current pricing):
-    #   TTS (eleven_v3, eleven_multilingual_v2):   $0.18 per 1k chars
-    #   TTS Flash (eleven_flash_v2_5):             $0.09 per 1k chars (about half)
-    #   Voice changer (eleven_multilingual_sts_v2): $0.18 per 1k chars audio
+    # API list prices from elevenlabs.io/pricing/api, read 2026-12-07:
+    #   TTS (eleven_v4, eleven_v3, eleven_multilingual_v2): $0.08 per 1k chars
+    #   TTS Flash (eleven_flash_v2_5):             $0.04 per 1k chars
+    #   Voice changer (eleven_multilingual_sts_v2): $0.12 per minute = $0.002/s
     #   Voice design previews (eleven_ttv_v3):     subscription-only, no PAYG rate
-    # Music and sound effects, from elevenlabs.io/pricing/api read 2026-12-07.
-    # The page prices per product, not per model version.
+    # Music and sound effects are priced per product, not per model version:
     #   Music (music_v2_5):                        $0.15 per minute = $0.0025/s
     #   Sound effects (eleven_text_to_sound_v3):   $0.12 per minute = $0.002/s
+    "elevenlabs/eleven_v4": {
+        "per_1k_chars": 0.08,
+    },
     "elevenlabs/eleven_v3": {
-        "per_1k_chars": 0.18,
+        "per_1k_chars": 0.08,
     },
     "elevenlabs/eleven_multilingual_v2": {
-        "per_1k_chars": 0.18,
+        "per_1k_chars": 0.08,
     },
     "elevenlabs/eleven_flash_v2_5": {
-        "per_1k_chars": 0.09,
+        "per_1k_chars": 0.04,
     },
     "elevenlabs/music_v2_5": {
         "per_second": 0.0025,
@@ -123,7 +125,7 @@ PRICING = {
         "per_second": 0.002,
     },
     "elevenlabs/eleven_multilingual_sts_v2": {
-        "per_1k_chars": 0.18,
+        "per_second": 0.002,
     },
     # ElevenLabs Scribe v2 speech-to-text (v4.3.0, /create-transcript). Billed
     # per second of audio under an ElevenLabs subscription/credit plan - no
@@ -132,6 +134,10 @@ PRICING = {
     # audio-minutes for planning instead of an invented dollar figure. Keyterms
     # add a documented +20% surcharge; >100 keyterms force a 20s min billable.
     "scribe-v2": {
+        "subscription": True,
+    },
+    # Scribe v3 (v4.10.0 default) - same $0.20/hour list price as v2.
+    "scribe-v3": {
         "subscription": True,
     },
     # Scribe v2 Medical - clinical-speech sibling of scribe-v2, billed at the

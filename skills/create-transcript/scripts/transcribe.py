@@ -33,15 +33,18 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import formats  # noqa: E402  (sibling module)
 
-# ElevenLabs Scribe v2 batch endpoint.
+# ElevenLabs Scribe batch endpoint (all batch models share it).
 ELEVENLABS_STT_URL = "https://api.elevenlabs.io/v1/speech-to-text"
 
 # Batch models this skill offers. Keys are the API model_id (underscore); the
-# registry / cost-tracker id is the hyphenated form. The full roster the API
-# accepts is scribe_v1, scribe_v1_experimental, scribe_v2, scribe_v2_medical
-# (confirmed 2026-09-14 from the API's own unsupported_model error); the v1
-# models are superseded and deliberately not offered here.
+# registry / cost-tracker id is the hyphenated form. v4.10.0: scribe_v3 is the
+# default (same endpoint, fields and price as v2, fewer word errors). scribe_v2
+# stays selectable. The v1 models are superseded and deliberately not offered.
 MODELS: dict[str, dict[str, str]] = {
+    "scribe_v3": {
+        "registry": "scribe-v3",
+        "label": "ElevenLabs Scribe v3",
+    },
     "scribe_v2": {
         "registry": "scribe-v2",
         "label": "ElevenLabs Scribe v2",
@@ -51,7 +54,7 @@ MODELS: dict[str, dict[str, str]] = {
         "label": "ElevenLabs Scribe v2 Medical",
     },
 }
-DEFAULT_MODEL = "scribe_v2"
+DEFAULT_MODEL = "scribe_v3"
 API_MODEL_ID = DEFAULT_MODEL        # back-compat alias for callers/tests
 REGISTRY_MODEL = MODELS[DEFAULT_MODEL]["registry"]
 USER_AGENT = "creators-studio/4.5.0 (+https://github.com/juliandickie/creators-studio)"

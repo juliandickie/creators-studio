@@ -60,7 +60,7 @@ Ask only what is missing: where the audio will be used, how long it must be, the
 
 **Music.** Genre, mood, instrumentation, tempo and structure, in plain descriptive words: "Warm acoustic folk, fingerpicked guitar and soft cello, hopeful, 90 BPM, gentle build to the end". Never name artists, composers, bands, films or brands. Both music providers reject these, and the script strips known names before sending (`--allow-creators` turns that off). Instrumental is the default; add `--with-vocals` for sung parts.
 
-**Narration.** Use the `eleven_v3` default model. Audio tags such as `[exhales]` or `[warmly]` set emotion, ellipses (`...`) add pauses, and selective CAPS add emphasis. Match the line length to the voice's measured WPM, stored in `custom_voices.<role>.wpm`.
+**Narration.** Use the `eleven_v4` default model (`--model eleven_v3` gives the previous model if the user prefers how a voice sounded there). Audio tags such as `[exhales]` or `[warmly]` set emotion, ellipses (`...`) add pauses, and selective CAPS add emphasis. Match the line length to the voice's measured WPM, stored in `custom_voices.<role>.wpm`.
 
 ### Step 4 - Generate and check
 
