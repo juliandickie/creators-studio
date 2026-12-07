@@ -5,6 +5,29 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.11.0] - 2026-12-07
+
+### Changed
+
+- **Image generation moved to Nano Banana 2.1 (`gemini-nano-banana-2.1`).** Google shut down `gemini-3.1-flash-image-preview` on 2026-06-25 and names 2.1 as its replacement ([deprecations page](https://ai.google.dev/gemini-api/docs/deprecations), read 2026-12-07). Every image script (`generate.py`, `edit.py`, `social.py`, `slides.py`, `batch.py`, `abtester.py`, `content_pipeline.py`, `brandbook.py`, `setup_mcp.py`) now defaults to it. The request body is unchanged: `generateContent` with `imageConfig.aspectRatio` and `imageConfig.imageSize` works as before.
+- **Verified against the live API on 2026-12-07.** `generate.py` with the new default at 2K and 4:3 returned a 2400x1792 image with correctly spelled product text, matching Google's size table. `replicate_generate.py` on `google/nano-banana-2.1` at 1K and 16:9 returned 1376x768.
+- **Replicate fallback moved to `google/nano-banana-2.1`.** It takes the same inputs as `google/nano-banana-2` but has no `512`, so `replicate_generate.py` and `replicate_edit.py` now accept `1K`, `2K` and `4K` only.
+- **`gemini-2.5-flash-image` is no longer pinned anywhere.** Google shuts it down on 2027-03-15. Pricing tables and docs now name `gemini-3.1-flash-lite-image` (Nano Banana 2 Lite, 1K only, not tuned for multiple reference images or multi-turn editing) as the budget option.
+- **Image prices corrected from Google's and Replicate's model pages.** Nano Banana 2.1 costs $0.0336 (1K), $0.0504 (2K) and $0.113 (4K) per image, about half the Nano Banana 2 price. None of the current models has a free tier. `batch.py`, `slides.py`, `brandbook.py`, `content_pipeline.py` and `abtester.py` now take prices from `cost_tracker.py` instead of keeping their own copies. `batch.py` and `slides.py` use its `_lookup_cost()`, so a batch CSV row that still names `gemini-3.1-flash-image-preview` gets that model's real price ($0.067 at 1K), not the cheaper 2.1 price. The video storyboard frame cost and the docs use the new numbers. The registry's old Nano Banana 2 rates ($0.002 per 1K image on Gemini, $0.003 on Replicate) were 22 to 34 times too low.
+- **Model registry.** New `nano-banana-2.1` entry is the image `family_defaults` model. `nano-banana-2` stays registered on the GA id `gemini-3.1-flash-image`, the only current model with `512` output. 5 new tests (276 total) cover shut-down image slugs in the registry, image prices and the Replicate list output.
+
+### Fixed
+
+- **`replicate_generate.py` rejected a successful Nano Banana 2.1 result**, because Replicate returns the output URL inside a one-item list. It now takes the first item, as `replicate_edit.py` already did.
+- **`/create-image ab-test` failed on every call.** `abtester.py` sent `imageSizeOptions` and `aspectRatio` straight under `generationConfig`, and the Gemini API rejects both with HTTP 400 "Unknown name". It now sends `imageConfig` like `generate.py`, and reports the cost for the resolution it used instead of a fixed 2K price. Verified live on 2026-12-07 (1K, 1024x1024).
+- **`generate.py --thinking low` no longer reaches the API.** Nano Banana 2.1 rejects `low` with HTTP 400, so the flag now offers `minimal`, `medium` and `high`.
+- **The `video` output of `content_pipeline.py` pointed to `skills/video/`**, which became `skills/create-video/` in v4.0.0, so the step always failed with file not found.
+- **`setup_mcp.py` no longer implies the MCP server runs Nano Banana 2.1.** Its model line now says that `nanobanana-mcp` 1.1.1 runs the preview model regardless.
+
+### Known issue
+
+- **The MCP server cannot use Nano Banana 2.1.** `@ycse/nanobanana-mcp` 1.1.1, the latest release, hard-codes the two shut-down preview ids and silently replaces any other `NANOBANANA_MODEL` value with `gemini-3.1-flash-image-preview`. That id still answered on 2026-12-07, but it can stop at any time. When it does, the direct Gemini path takes over. See `skills/create-image/references/mcp-tools.md`.
+
 ## [4.9.0] - 2026-12-07
 
 ### Added
@@ -136,6 +159,7 @@ If the migration produces an unexpected result, users can:
 - **Empirical bake-off** PixVerse V6 vs Kling v3 Std vs VEO 3.1 Standard.
 - **Wire PixVerse into `video_sequence.py`** as a quality-tier alternative - needs a different shape than Kling's `multi_prompt` JSON array (PixVerse uses a single structured prompt + boolean toggle).
 
+[4.11.0]: https://github.com/juliandickie/creators-studio/releases/tag/v4.11.0
 [4.9.0]: https://github.com/juliandickie/creators-studio/releases/tag/v4.9.0
 [4.8.0]: https://github.com/juliandickie/creators-studio/releases/tag/v4.8.0
 [4.7.0]: https://github.com/juliandickie/creators-studio/releases/tag/v4.7.0

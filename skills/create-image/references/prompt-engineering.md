@@ -379,7 +379,7 @@ The model may approximate or hallucinate statistics -- treat search-grounded
 infographics as drafts requiring human verification.
 
 **API configuration:** Add `"tools": [{"googleSearch": {}}]` to the generation config.
-On Replicate, use the `google_search: true` parameter for `google/nano-banana-2`.
+On Replicate, use the `google_search: true` parameter for `google/nano-banana-2.1`.
 
 ## Prompt Patterns That Don't Help (Gemini 3.1 Flash Image)
 

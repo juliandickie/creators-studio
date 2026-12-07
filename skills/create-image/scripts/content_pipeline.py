@@ -36,14 +36,11 @@ from scripts.paths import config_path as _csd_config  # noqa: E402
 OUTPUT_DIR = Path.home() / "Documents" / "creators_generated"
 CONFIG_PATH = _csd_config()
 
-DEFAULT_MODEL = "gemini-3.1-flash-image-preview"
+DEFAULT_MODEL = "gemini-nano-banana-2.1"
 DEFAULT_RATIO = "16:9"
 DEFAULT_RESOLUTION = "4K"
 
-PRICING = {
-    "gemini-3.1-flash-image-preview": {"512": 0.020, "1K": 0.039, "2K": 0.078, "4K": 0.156},
-    "gemini-2.5-flash-image": {"512": 0.020, "1K": 0.039},
-}
+from cost_tracker import PRICING  # noqa: E402  (sibling script, single price table)
 
 OUTPUT_TYPES = {
     "hero": {
@@ -73,7 +70,7 @@ OUTPUT_TYPES = {
     },
     "video": {
         "description": "Product reveal video clip (8s, 16:9)",
-        "script": "../../video/scripts/video_generate.py",
+        "script": "../../create-video/scripts/video_generate.py",
         "source": "hero",  # uses hero image as first frame
         "default_duration": "8",
         "default_ratio": "16:9",
@@ -127,7 +124,7 @@ def _estimate_cost(outputs, resolution, model=None):
     """Calculate total estimated cost and API call count."""
     model = model or DEFAULT_MODEL
     pricing = PRICING.get(model, {})
-    per_image = pricing.get(resolution, pricing.get("4K", 0.156))
+    per_image = pricing.get(resolution, pricing.get("4K", 0.113))
 
     total_calls = 0
     total_cost = 0.0

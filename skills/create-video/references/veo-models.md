@@ -203,13 +203,13 @@ Extension v2 hops (`video_extend.py --method video`) - Vertex AI's
 
 | Asset | Typical Cost |
 |---|---|
-| Single image (2K) | $0.078 |
-| Single image (4K) | $0.156 |
+| Single image (2K, Nano Banana 2.1) | $0.0504 |
+| Single image (4K, Nano Banana 2.1) | $0.113 |
 | Single clip (8 s, Lite 720p) | **$0.40** |
 | Single clip (8 s, Fast 1080p) | $1.20 |
 | Single clip (8 s, Standard 1080p) | $3.20 |
 | Single clip (8 s, Standard 4K) | $3.20 (same as 1080p) |
-| Storyboard frame pair (2× 2K) | $0.156 |
+| Storyboard frame pair (2× 2K) | $0.101 |
 | 30 s sequence, 4 clips @ Lite draft | **$1.60** |
 | 30 s sequence, 4 clips @ Fast | $4.80 |
 | 30 s sequence, 4 clips @ Standard | $12.80 |

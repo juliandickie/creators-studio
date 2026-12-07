@@ -19,7 +19,7 @@ import urllib.request
 from datetime import datetime
 from pathlib import Path
 
-DEFAULT_MODEL = "gemini-3.1-flash-image-preview"
+DEFAULT_MODEL = "gemini-nano-banana-2.1"
 DEFAULT_RESOLUTION = "2K"  # Must be uppercase -- lowercase values are silently rejected by the API
 DEFAULT_RATIO = "1:1"
 OUTPUT_DIR = Path.home() / "Documents" / "creators_generated"
@@ -218,10 +218,10 @@ def main():
     parser = argparse.ArgumentParser(description="Generate images via Gemini REST API")
     parser.add_argument("--prompt", required=True, help="Image generation prompt")
     parser.add_argument("--aspect-ratio", default=DEFAULT_RATIO, help=f"Aspect ratio (default: {DEFAULT_RATIO})")
-    parser.add_argument("--resolution", default=DEFAULT_RESOLUTION, help=f"Resolution: 512, 1K, 2K, 4K (default: {DEFAULT_RESOLUTION})")
+    parser.add_argument("--resolution", default=DEFAULT_RESOLUTION, help=f"Resolution: 1K, 2K, 4K; 512 only with --model gemini-3.1-flash-image (default: {DEFAULT_RESOLUTION})")
     parser.add_argument("--model", default=DEFAULT_MODEL, help=f"Model ID (default: {DEFAULT_MODEL})")
     parser.add_argument("--api-key", default=None, help="Google AI API key (or set GOOGLE_AI_API_KEY env)")
-    parser.add_argument("--thinking", default=None, choices=["minimal", "low", "medium", "high"], help="Thinking level")
+    parser.add_argument("--thinking", default=None, choices=["minimal", "medium", "high"], help="Thinking level (medium only on gemini-nano-banana-2.1)")
     parser.add_argument("--image-only", action="store_true", help="Return image only (no text)")
     parser.add_argument(
         "--reference-image", nargs="+", default=None,

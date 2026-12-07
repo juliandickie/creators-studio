@@ -17,7 +17,7 @@ class TestRegistryLoad(unittest.TestCase):
     def test_family_defaults_present(self):
         r = reg.load_registry()
         self.assertEqual(r.family_defaults["video"], "kling-v3")
-        self.assertEqual(r.family_defaults["image"], "nano-banana-2")
+        self.assertEqual(r.family_defaults["image"], "nano-banana-2.1")
 
     def test_model_entry_has_providers(self):
         r = reg.load_registry()
@@ -56,6 +56,15 @@ class TestRegistryQuery(unittest.TestCase):
         # because it's listed first in models.json (routing fallback order)
         provs = self.r.providers_for_model("nano-banana-2")
         self.assertLess(provs.index("gemini-direct"), provs.index("replicate"))
+        provs = self.r.providers_for_model("nano-banana-2.1")
+        self.assertLess(provs.index("gemini-direct"), provs.index("replicate"))
+
+    def test_no_shut_down_image_slugs(self):
+        # Google shut these down on 2026-06-25 (gemini-api/docs/deprecations).
+        dead = {"gemini-3.1-flash-image-preview", "gemini-3-pro-image-preview"}
+        for mid in self.r.models_by_family("image"):
+            for prov in self.r.models[mid].providers.values():
+                self.assertNotIn(prov["slug"], dead, mid)
 
 
 class TestRegistryValidate(unittest.TestCase):

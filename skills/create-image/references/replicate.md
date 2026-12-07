@@ -1,13 +1,13 @@
-# Replicate Backend Reference -- google/nano-banana-2
+# Replicate Backend Reference -- google/nano-banana-2.1
 
 > Alternative backend for image generation when MCP is unavailable or
 > for users who prefer Replicate's simpler authentication.
 >
-> Model: `google/nano-banana-2` (Gemini 3.1 Flash Image on Replicate)
+> Model: `google/nano-banana-2.1` (Nano Banana 2.1 on Replicate, switched from `google/nano-banana-2` on 2026-12-07)
 
 ## Model Overview
 
-Nano Banana 2 on Replicate provides **Pro-level visual quality with Flash-level speed and pricing**.
+Nano Banana 2.1 on Replicate provides **Pro-level visual quality with Flash-level speed and pricing**.
 
 Key capabilities:
 - **Text rendering** in multiple languages with high accuracy
@@ -15,7 +15,7 @@ Key capabilities:
 - **Multi-image fusion** -- blend up to 14 reference images in a single composition
 - **Character consistency** -- maintain appearance of up to 5 people across images
 - **Search grounding** -- Google Web Search + Image Search for real-time data
-- **Resolutions** from 512px drafts to 4K production assets
+- **Resolutions** 1K, 2K and 4K (no 512 on Replicate)
 - **Extreme aspect ratios** -- 1:4, 4:1, 1:8, 8:1 in addition to standard ratios
 
 ## When to Use Replicate
@@ -49,7 +49,7 @@ Get a token at: https://replicate.com/account/api-tokens
 | `prompt` | string | Yes | - | Text description of the image |
 | `image_input` | array | No | `[]` | Reference images (up to 14), as URLs or base64 data URIs |
 | `aspect_ratio` | string | No | `match_input_image` | Aspect ratio (see below) |
-| `resolution` | string | No | `2K` | `512`, `1K`, `2K`, or `4K` |
+| `resolution` | string | No | `2K` | `1K`, `2K`, or `4K` |
 | `output_format` | string | No | `jpg` | `jpg` or `png` |
 | `google_search` | boolean | No | `false` | Enable Google Web Search grounding |
 | `image_search` | boolean | No | `false` | Enable Google Image Search grounding (auto-enables web search) |
@@ -83,8 +83,9 @@ python3 scripts/replicate_generate.py --prompt "current weather in Tokyo as an i
 
 ## Pricing
 
-Replicate uses per-second compute pricing. Check https://replicate.com/pricing for current rates.
-Estimated ~$0.05 per image (varies by resolution and processing time).
+Billed per output image (checked 2026-12-07 on https://replicate.com/google/nano-banana-2.1):
+$0.0336 at 1K, $0.0504 at 2K, $0.1134 at 4K. The older `google/nano-banana-2` costs
+$0.067 / $0.101 / $0.151, about twice as much.
 
 ## Error Handling
 

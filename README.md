@@ -12,7 +12,7 @@
 Let an AI that's been trained on the best practices for every model write the prompts for you, instead of spending hours teaching yourself to prompt-engineer a moving target.
 
 [![Claude Code Skill](https://img.shields.io/badge/Claude%20Code-Skill-blue)](https://claude.ai/claude-code)
-[![Version](https://img.shields.io/badge/version-4.9.0-coral)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-4.11.0-coral)](CHANGELOG.md)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
 <details>
@@ -186,7 +186,7 @@ The first command refreshes the marketplace catalog from GitHub; the second pull
 <details>
 <summary><b>🔧 Optional: Replicate as fallback backend</b></summary>
 
-Replicate provides an alternative API backend using `google/nano-banana-2` for images and is the required backend for Kling v3 video and Fabric 1.0 lip-sync. Useful when the MCP server isn't available, or if you prefer simpler auth.
+Replicate provides an alternative API backend using `google/nano-banana-2.1` for images and is the required backend for Kling v3 video and Fabric 1.0 lip-sync. Useful when the MCP server isn't available, or if you prefer simpler auth.
 
 1. Get a token at [replicate.com/account/api-tokens](https://replicate.com/account/api-tokens)
 2. In Claude Code: `/create-image setup replicate`
@@ -375,7 +375,7 @@ Creators Studio is model-agnostic - models are swapped in and out based on empir
 
 | Surface | Default | Alternative | Specialist |
 |---|---|---|---|
-| **Image** | Gemini 3.1 Flash (free tier) | Gemini 2.5 Flash · Replicate `google/nano-banana-2` | - |
+| **Image** | Nano Banana 2.1 ($0.05 per 2K image) | Nano Banana 2 Lite · Replicate `google/nano-banana-2.1` | - |
 | **Video** | Kling v3 Std ($0.02/s, 1080p) | VEO 3.1 Lite/Fast/Standard (opt-in, `--provider veo`) | DreamActor M2.0 (deferred to v4.1.x) |
 | **Music** | ElevenLabs Music (won 12-0 bake-off) | Lyria 2 ($0.06/clip, supports negative-prompt) | - |
 | **Voice/TTS** | ElevenLabs (custom design + cloning) | - | - |
@@ -476,7 +476,7 @@ creators-studio/                       # Claude Code Plugin
 │   │   └── gemini-direct.md           # (placeholder; backend refactor deferred)
 │   └── models/                        # One per canonical model (capabilities, constraints, prompt notes)
 │       ├── kling-v3.md, kling-v3-omni.md
-│       ├── nano-banana-2.md
+│       ├── nano-banana-2.md, nano-banana-2.1.md
 │       ├── fabric-1.0.md, dreamactor-m2.0.md
 │       ├── recraft-vectorize.md
 │       └── veo-3.1.md                 # (placeholder; content lands in v4.2.1)
@@ -493,7 +493,14 @@ creators-studio/                       # Claude Code Plugin
 ## Release History
 
 <details open>
-<summary><b>🔄 v4.9.0 (current) - Newest ElevenLabs music and sound-effect models · 2026-12-07</b></summary>
+<summary><b>🍌 v4.11.0 (current) - Nano Banana 2.1 image model · 2026-12-07</b></summary>
+
+Images now come from Google's Nano Banana 2.1, which renders text more cleanly, keeps characters consistent across edits, and costs about half as much per image as Nano Banana 2. The plugin moves off the preview model Google retired, so the direct Gemini and Replicate paths stay on a supported model.
+
+</details>
+
+<details>
+<summary><b>🔄 v4.9.0 - Newest ElevenLabs music and sound-effect models · 2026-12-07</b></summary>
 
 Music beds and sound effects now use ElevenLabs' newest models, Music v2.5 and SFX v3, before the old ones stop working in early 2027. When ElevenLabs ships the next model, switching to it is a one-line config edit, not a plugin update.
 
@@ -663,7 +670,7 @@ See [CHANGELOG.md](CHANGELOG.md) for the full release notes including technical 
 - [Git](https://git-scm.com/)
 - [Node.js 18+](https://nodejs.org/) - for the MCP server
 - [Python 3.6+](https://www.python.org/) - system Python is fine; all plugin scripts use `urllib.request` with zero pip dependencies
-- Google AI API key - [free tier](https://aistudio.google.com/apikey), no credit card required
+- Google AI API key - [get one here](https://aistudio.google.com/apikey). Image generation needs billing enabled, because the current Nano Banana models have no free tier
 
 **Optional command-line tools - each unlocks specific features:**
 

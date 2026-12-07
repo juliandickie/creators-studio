@@ -7,7 +7,7 @@
 
 - **Repo:** https://github.com/juliandickie/creators-studio
 - **Origin:** https://github.com/AgriciDaniel/banana-claude (forked at v1.4.1, detached at v2.1.0)
-- **Current version:** 4.5.0
+- **Current version:** 4.11.0
 - **Local path:** `/Users/juliandickie/code/creators-studio-project/creators-studio/`
 - **Plugin layout:** `.claude-plugin/` + `skills/create-image/` (image) + `skills/create-video/` (video) + `skills/create-transcript/` (speech-to-text) + `agents/`
 
@@ -945,6 +945,24 @@ VEO Lite is now ~4× **cheaper** than Kling at comparable settings. Doesn't chan
 **Session spend:** one 15 s ElevenLabs music call and one 2 s sound effect (subscription credits).
 
 **Not done here:** the weekly model-reference sweep is a stack-watch job, built in a parallel session. TTS (`eleven_v3`) and voice design (`eleven_ttv_v3`) model ids are not config-overridable yet.
+
+### Session 32 (2026-12-07) - v4.11.0 Nano Banana 2.1 image models
+
+**Scope:** move the image models off ids Google has shut down or is retiring, then test them live. Started from a 2026-12-07 model audit.
+
+1. Confirmed on Google's deprecations and models pages: `gemini-3.1-flash-image-preview` shut down 2026-06-25 (replacement `gemini-nano-banana-2.1`), `gemini-2.5-flash-image` shuts down 2027-03-15 (replacement `gemini-3.1-flash-lite-image`).
+2. Found the audit premise only half right. The preview id still generated an image on 2026-12-07, so the direct path had not been failing since June. It can stop at any time.
+3. Swapped `DEFAULT_MODEL` in nine image scripts, the pricing tables, the Replicate slug (`google/nano-banana-2.1`), the registry and the docs. Prices come from the model pages: 2.1 costs about half of Nano Banana 2, and nothing has a free tier any more.
+4. Live checks: direct Gemini 2K 4:3 (2400x1792, text correct), Replicate 1K 16:9 (1376x768, text correct). A 512 request to 2.1 returns a free HTTP 400.
+5. Fixed `replicate_generate.py`, which rejected Replicate's one-item list output.
+6. A ponytail review of the diff found more, all fixed: `abtester.py` sent unknown fields and failed on every call (verified live after the fix), `generate.py` offered `--thinking low` which 2.1 rejects, `content_pipeline.py` pointed its video step at the pre-v4.0.0 `skills/video/` path, `setup_mcp.py` implied the MCP server runs 2.1, and five scripts kept their own copies of the price table (now one table in `cost_tracker.py`).
+7. 5 new tests (276 total).
+
+**MCP finding:** `@ycse/nanobanana-mcp` 1.1.1 (latest, published 2026-03-03) only accepts the two shut-down preview ids. Setting `NANOBANANA_MODEL` cannot fix it. Options: fork or patch the package, ask upstream, or make the direct path primary.
+
+**Session spend:** four Gemini images (about $0.15) and one Replicate image ($0.0336).
+
+**Not done here:** `generate.py` saves JPEG bytes with a `.png` name (pre-existing, every recent image). `generate.py` still caps reference images at 3 although 2.1 takes 14. Nano Banana 2.1 model cards are not pinned in `../dev-docs/`.
 
 ## Expansion Roadmap
 

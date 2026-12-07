@@ -36,7 +36,7 @@ OUTPUT_BASE = Path.home() / "Documents" / "creators_sequences"
 # Kept as a fallback pointer for the legacy location that existed in v3.4.x
 # through v3.6.1 - referenced in docs so users of old plans can find them.
 LEGACY_OUTPUT_BASE = Path.home() / "Documents" / "creators_generated"
-COST_STORYBOARD_FRAME = 0.078   # per 2K frame
+COST_STORYBOARD_FRAME = 0.0504  # per 2K frame (Nano Banana 2.1)
 AVG_SHOT_DURATION = 7           # seconds, for shot-count estimation
 MIN_SHOTS = 2
 DEFAULT_SHOT_DURATION = 8

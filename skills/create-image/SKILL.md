@@ -183,12 +183,12 @@ Default: 16:9, 4K. Use `--mode background` or `--mode complete`.
 
 | Scenario | Model | Resolution |
 |----------|-------|-----------|
-| Quick draft | `gemini-2.5-flash-image` | 512/1K |
-| Standard | `gemini-3.1-flash-image-preview` | 2K |
-| Quality/Print | `gemini-3.1-flash-image-preview` | 4K |
-| Text-heavy | `gemini-3.1-flash-image-preview` | 2K, thinking: high |
+| Quick draft | `gemini-nano-banana-2.1` (or `gemini-3.1-flash-lite-image` for speed) | 1K |
+| Standard | `gemini-nano-banana-2.1` | 2K |
+| Quality/Print | `gemini-nano-banana-2.1` | 4K |
+| Text-heavy | `gemini-nano-banana-2.1` | 2K, thinking: high |
 
-Default: `gemini-3.1-flash-image-preview`. See `references/gemini-models.md` for full specs.
+Default: `gemini-nano-banana-2.1` (no `512`, no free tier). The MCP server can only use the shut-down preview id, so prefer the direct path when it fails. See `references/gemini-models.md` for full specs.
 
 ## /create-image reverse
 

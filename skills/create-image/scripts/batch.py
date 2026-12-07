@@ -23,20 +23,10 @@ import json
 import sys
 from pathlib import Path
 
-# Inline pricing for estimates
-PRICING = {
-    "gemini-3.1-flash-image-preview": {"512": 0.020, "1K": 0.039, "2K": 0.078, "4K": 0.156},
-    "gemini-2.5-flash-image": {"512": 0.020, "1K": 0.039},
-}
-DEFAULT_MODEL = "gemini-3.1-flash-image-preview"
+from cost_tracker import _lookup_cost  # noqa: E402  (sibling script, single price table)
+DEFAULT_MODEL = "gemini-nano-banana-2.1"
 DEFAULT_RESOLUTION = "1K"
 DEFAULT_RATIO = "1:1"
-
-
-def estimate_cost(model, resolution):
-    """Estimate cost for a single image."""
-    model_pricing = PRICING.get(model, PRICING[DEFAULT_MODEL])
-    return model_pricing.get(resolution, model_pricing.get("1K", 0.039))
 
 
 def main():
@@ -85,7 +75,7 @@ def main():
         print()
 
     # Cost estimate
-    total_cost = sum(estimate_cost(r["model"], r["resolution"]) for r in rows)
+    total_cost = sum(_lookup_cost(r["model"], r["resolution"]) for r in rows)
 
     # Output structured JSON for Claude to consume
     print(json.dumps({"rows": rows, "total_count": len(rows),

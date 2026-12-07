@@ -21,8 +21,10 @@ Specifically:
   file had been read first - the "describe the scene, don't list keywords"
   rule was already in the official guide.
 - **`../dev-docs/google-nano-banana-2-llms.md`** is the Replicate model card
-  confirming the Replicate `google/nano-banana-2` is the same
-  `gemini-3.1-flash-image-preview` model as the direct Gemini API path.
+  confirming the Replicate `google/nano-banana-2` is the same Gemini 3.1 Flash
+  Image model as the direct Gemini API path. Since v4.11.0 both paths use
+  Nano Banana 2.1 instead; its model cards are not pinned in `dev-docs/` yet,
+  so read `references/models/nano-banana-2.1.md` and its linked Google pages.
 - **`../dev-docs/elevenlabs-best-practices.md`** is the condensed ElevenLabs
   prompt-engineering guide - consult before tuning narration tags or voice
   design prompts.
@@ -48,11 +50,14 @@ This repo follows the official Claude Code plugin layout:
 - `skills/create-image/` -- The main skill (SKILL.md + references + scripts)
 - `agents/` -- Subagents (brief-constructor)
 
-## Model status (as of March 2026)
+## Model status (checked 2026-12-07 against Google's deprecations page)
 
-- `gemini-3.1-flash-image-preview` -- **Active default.** Nano Banana 2.
-- `gemini-2.5-flash-image` -- **Active.** Nano Banana original. Budget/free tier.
-- `gemini-3-pro-image-preview` -- **DEAD.** Shut down March 9, 2026. Do not use.
+- `gemini-nano-banana-2.1` - **Active default** (v4.11.0+). Nano Banana 2.1. 1K/2K/4K, no 512, no free tier. Verified live 2026-12-07.
+- `gemini-3.1-flash-image` - **Active.** Nano Banana 2 GA. The only model with 512. About twice the 2.1 price.
+- `gemini-3.1-flash-lite-image` - **Active.** Nano Banana 2 Lite. 1K only, fastest. Google's replacement for 2.5 Flash Image.
+- `gemini-2.5-flash-image` - **Retiring.** Shuts down 2027-03-15. No script pins it.
+- `gemini-3.1-flash-image-preview` and `gemini-3-pro-image-preview` - **Shut down 2026-06-25.** Do not use. The 3.1 preview id still answered on 2026-12-07, but can stop at any time.
+- The MCP server `@ycse/nanobanana-mcp` 1.1.1 only accepts the two shut-down preview ids. Any other `NANOBANANA_MODEL` falls back to the 3.1 preview. Only the direct Gemini and Replicate paths reach 2.1.
 
 ## How to test changes
 
@@ -92,7 +97,7 @@ This repo follows the official Claude Code plugin layout:
 | `skills/create-image/references/gemini-models.md` | Model roster, routing table, resolution tables, input limits. Update when Google releases new models. |
 | `skills/create-image/references/prompt-engineering.md` | The prompt construction system: 5-component formula, 11 domain modes, PEEL strategy, brand guide integration. Update when Google publishes new guidance. |
 | `skills/create-image/references/mcp-tools.md` | MCP tool parameter reference. Update when Google changes the API. |
-| `skills/create-image/references/replicate.md` | Replicate backend API reference (`google/nano-banana-2`). |
+| `skills/create-image/references/replicate.md` | Replicate backend API reference (`google/nano-banana-2.1` since v4.11.0). |
 | `skills/create-image/references/presets.md` | Brand Style Guide schema (17 fields, 8 optional for brand guides). |
 | `skills/create-image/references/social-platforms.md` | **v4.1.2+** 87 image placement specs across 16 platforms (restored Pinterest/Threads/Snapchat/Google Ads/Spotify + added Telegram/Signal/WhatsApp/ManyChat/BlueSky). Max-quality upload dimensions. Loaded by `/create-image social`. |
 | `skills/create-video/references/social-platforms.md` | **v4.1.2+ (NEW)** 37 video placement specs across 14 platforms with `duration_min_s` and `duration_max_s` per placement. Data-only reference in v4.1.2; consumed by `/create-video social` (planned v4.2.0). BlueSky specs best-guess; Signal and ManyChat have no native video. |

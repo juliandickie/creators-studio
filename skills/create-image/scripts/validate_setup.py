@@ -203,7 +203,7 @@ def main() -> int:
         else:
             print(f"  [✗] ElevenLabs API key                → not configured (audio pipeline + voice features unavailable)")
         if banana_config.get("replicate_api_token"):
-            print(f"  [✓] Replicate API token               → Kling video, Fabric lipsync, Recraft vectorize, nano-banana-2 fallback")
+            print(f"  [✓] Replicate API token               → Kling video, Fabric lipsync, Recraft vectorize, nano-banana-2.1 fallback")
         else:
             print(f"  [✗] Replicate API token               → not configured (video + lipsync + vectorize unavailable)")
         if banana_config.get("vertex_api_key"):

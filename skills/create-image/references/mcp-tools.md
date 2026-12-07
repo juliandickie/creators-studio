@@ -3,6 +3,15 @@
 > Package: `@ycse/nanobanana-mcp`
 > GitHub: https://github.com/YCSE/nanobanana-mcp
 
+> **Model limit (checked 2026-12-07):** version 1.1.1, the latest on npm (published
+> 2026-03-03), hard-codes two model ids, `gemini-3.1-flash-image-preview` and
+> `gemini-3-pro-image-preview`. Google shut both down on 2026-06-25. The server
+> cannot use `gemini-nano-banana-2.1`: any other `NANOBANANA_MODEL` value is
+> silently replaced with `gemini-3.1-flash-image-preview`, and `set_model` only
+> accepts `flash` or `pro`. The preview id still answered on 2026-12-07, but it can
+> stop at any time. When it does, the MCP path fails and the direct Gemini path
+> (`generate.py`, `edit.py`, default `gemini-nano-banana-2.1`) takes over.
+
 ## Tools
 
 ### gemini_generate_image
@@ -67,12 +76,13 @@ Switch the active Gemini model.
 **Parameters:**
 | Param | Type | Required | Description |
 |-------|------|----------|-------------|
-| `model` | string | Yes | Model identifier |
+| `model` | string | Yes | `flash` or `pro` |
 
-**Available models:**
-- `gemini-3.1-flash-image-preview` (default, recommended -- Nano Banana 2)
-- `gemini-2.5-flash-image` (stable fallback -- Nano Banana original)
-<!-- REMOVED 2026-03-19: gemini-3-pro-image-preview shut down by Google March 9, 2026. Do not use. -->
+**Accepted values (version 1.1.1):**
+- `flash` maps to `gemini-3.1-flash-image-preview` (shut down by Google 2026-06-25)
+- `pro` maps to `gemini-3-pro-image-preview` (shut down by Google 2026-06-25)
+
+Neither maps to a current model. Use the direct Gemini path for `gemini-nano-banana-2.1`.
 
 ### get_image_history
 Retrieve list of images generated in the current session.
@@ -93,7 +103,7 @@ Reset session context and conversation history.
 | Variable | Required | Description |
 |----------|----------|-------------|
 | `GOOGLE_AI_API_KEY` | Yes | API key from https://aistudio.google.com/apikey |
-| `NANOBANANA_MODEL` | No | Override default model (default: `gemini-3.1-flash-image-preview`) |
+| `NANOBANANA_MODEL` | No | Model override. Version 1.1.1 accepts only the two shut-down preview ids and ignores anything else (default: `gemini-3.1-flash-image-preview`) |
 
 ## Output Directory
 All generated images are saved to: `~/Documents/creators_generated/`
@@ -119,8 +129,8 @@ If a feature is not yet supported by the MCP package, you can still use it via d
 
 | Parameter | Type | Valid values | Default | Critical notes |
 |---|---|---|---|---|
-| `aspect_ratio` | string | "1:1", "2:3", "3:2", "3:4", "4:3", "4:5", "5:4", "9:16", "16:9", "21:9", "1:4"*, "4:1"*, "1:8"*, "8:1"* | "1:1" | * = Nano Banana 2 only |
-| `image_size` | string | "512"*, "1K", "2K"*, "4K"* | "1K" | MUST be uppercase. "2k" silently fails. * = Nano Banana 2 only |
+| `aspect_ratio` | string | "1:1", "2:3", "3:2", "3:4", "4:3", "4:5", "5:4", "9:16", "16:9", "21:9", "1:4"*, "4:1"*, "1:8"*, "8:1"* | "1:1" | * = not on `gemini-2.5-flash-image` |
+| `image_size` | string | "512"*, "1K", "2K"**, "4K"** | "1K" | MUST be uppercase. * = `gemini-3.1-flash-image` only. ** = Nano Banana 2.1 and 2, not Lite |
 | `person_generation` | string | "ALLOW_ALL", "ALLOW_ADULT", "ALLOW_NONE" | Varies | ALLOW_ALL restricted in EU/UK |
 
 ## ❌ Parameters That Do NOT Exist for Gemini Image Models
@@ -138,7 +148,7 @@ Passing them will not cause errors -- they will be silently ignored.
 
 | Error type | Cause | Correct response |
 |---|---|---|
-| HTTP 429 | Rate limit | Exponential backoff. Free tier: ~5-15 RPM. |
+| HTTP 429 | Rate limit | Exponential backoff. Limits depend on your billing tier (no free tier for current image models). |
 | HTTP 400 FAILED_PRECONDITION | Billing not enabled | User must enable billing in Google AI Studio |
 | `finishReason: "IMAGE_SAFETY"` | Content policy block | Apply safety rephrase from prompt-engineering.md, retry once |
 | Empty `parts` in response | Wrong `response_modalities` | Must include "IMAGE" in responseModalities |

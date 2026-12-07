@@ -183,3 +183,15 @@ class TestSubscriptionBilling(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestImagePricing(unittest.TestCase):
+    """v4.11.0: per-image prices from Google's model pages (2026-12-07)."""
+
+    def test_nano_banana_2_1_at_2k(self):
+        self.assertEqual(cost_tracker._lookup_cost("gemini-nano-banana-2.1", "2K"), 0.0504)
+
+    def test_shut_down_preview_id_prices_as_nano_banana_2(self):
+        # The MCP server still runs the preview id; its partial match must hit
+        # gemini-3.1-flash-image, not the cheaper 2.1 row.
+        self.assertEqual(cost_tracker._lookup_cost("gemini-3.1-flash-image-preview", "1K"), 0.067)

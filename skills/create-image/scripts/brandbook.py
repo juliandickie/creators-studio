@@ -30,12 +30,13 @@ from pptx.enum.text import PP_ALIGN
 _SCRIPT_DIR = Path(__file__).resolve().parent
 sys.path.insert(0, str(_SCRIPT_DIR))
 from pantone_lookup import get_color_specs, hex_to_rgb
+from cost_tracker import PRICING  # noqa: E402  (sibling script, single price table)
 
 # ---------------------------------------------------------------------------
 # Constants
 # ---------------------------------------------------------------------------
 
-DEFAULT_MODEL = "gemini-3.1-flash-image-preview"
+DEFAULT_MODEL = "gemini-nano-banana-2.1"
 API_BASE = "https://generativelanguage.googleapis.com/v1beta/models"
 
 # v4.2.2: import the migration helper from plugin-root scripts/paths.py.
@@ -48,10 +49,6 @@ from scripts.paths import (  # noqa: E402
 )
 
 PRESETS_DIR = _csd_presets()
-
-PRICING = {
-    "gemini-3.1-flash-image-preview": {"512": 0.020, "1K": 0.039, "2K": 0.078, "4K": 0.156},
-}
 
 # Image type -> (aspect_ratio, resolution)
 IMAGE_SPECS = {
@@ -968,9 +965,9 @@ def cmd_generate(args):
     # Build plan
     plan = build_generation_plan(preset, tier)
     total_images = len(plan)
-    cost_per = PRICING[DEFAULT_MODEL].get("4K", 0.156)
+    cost_per = PRICING[DEFAULT_MODEL].get("4K", 0.113)
     est_cost = sum(
-        PRICING[DEFAULT_MODEL].get(item["resolution"], 0.156) for item in plan
+        PRICING[DEFAULT_MODEL].get(item["resolution"], 0.113) for item in plan
     )
 
     print(f"Brand Book: {preset.get('name', args.preset)}")
@@ -1009,7 +1006,7 @@ def cmd_generate(args):
     # Write generation summary
     actual_cost = sum(
         PRICING[DEFAULT_MODEL].get(
-            IMAGE_SPECS.get(img_id, ("16:9", "4K"))[1], 0.156
+            IMAGE_SPECS.get(img_id, ("16:9", "4K"))[1], 0.113
         )
         for img_id in image_paths
     )

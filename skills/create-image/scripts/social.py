@@ -35,7 +35,7 @@ import time
 from datetime import datetime
 from pathlib import Path
 
-DEFAULT_MODEL = "gemini-3.1-flash-image-preview"
+DEFAULT_MODEL = "gemini-nano-banana-2.1"
 DEFAULT_RESOLUTION = "4K"
 OUTPUT_DIR = Path.home() / "Documents" / "creators_generated"
 API_BASE = "https://generativelanguage.googleapis.com/v1beta/models"
