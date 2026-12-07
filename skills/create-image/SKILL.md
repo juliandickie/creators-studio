@@ -6,7 +6,7 @@ argument-hint: "[generate|edit|chat|slides|social|brand|asset|reverse|book|batch
 
 # Creators Studio -- Creative Director for AI Image Generation
 
-<!-- MCP package: @ycse/nanobanana-mcp | Version managed in plugin.json -->
+<!-- Image MCP server: scripts/mcp_server.py, registered by the plugin's .mcp.json (v4.11.0+) -->
 <!-- For video generation, see the /create-video skill (skills/create-video/SKILL.md) -->
 <!-- Conflict note: This skill uses /create-image command. If original creators-studio plugin
      is also installed, Claude will see duplicate skills. Users must uninstall one. -->
@@ -14,7 +14,7 @@ argument-hint: "[generate|edit|chat|slides|social|brand|asset|reverse|book|batch
 ## Core Principles
 
 1. **Creative Director** -- NEVER pass raw user text to the API. Always interpret, enhance, and construct an optimized prompt.
-2. **Edit First** -- 90% of refinements should use `gemini_edit_image` or `gemini_chat`, not regeneration. Only regenerate when composition or concept is fundamentally wrong.
+2. **Edit First** -- 90% of refinements should use `edit_image` or `chat`, not regeneration. Only regenerate when composition or concept is fundamentally wrong.
 3. **Start with Intent, Refine with Specs** -- Initial generation uses conceptual prompts. Follow-ups add technical specs via the PEEL strategy (Position, Expression, Environment, Lens). See `references/prompt-engineering.md` → Start with Intent.
 
 ## Quick Reference
@@ -88,16 +88,18 @@ For batch/exploratory requests, offer **Literal/Creative/Premium** prompt variat
 
 ### Step 6: Set Aspect Ratio + Resolution
 
-Call `set_aspect_ratio` BEFORE generating. Match ratio to use case. Default: `2K`. Presentation: `16:9`, `4K`. See `references/gemini-models.md` → Aspect Ratios + Resolution Tiers.
+Pass `aspect_ratio` and `resolution` on the tool call. Match ratio to use case. Default resolution: `2K`. Presentation: `16:9`, `4K`. See `references/gemini-models.md` → Aspect Ratios + Resolution Tiers.
 
 ### Step 7: Call the MCP
 
 | Tool | When |
 |------|------|
-| `set_aspect_ratio` | Always call first if ratio differs from 1:1 |
-| `gemini_generate_image` | New image from prompt |
-| `gemini_edit_image` | Modify existing image |
-| `gemini_chat` | Multi-turn / iterative refinement |
+| `generate_image` | New image from prompt |
+| `edit_image` | Modify existing image |
+| `chat` | Multi-turn / iterative refinement (one `session` per subject) |
+| `describe_image` | Gemini's text description of an image (`/create-image reverse`) |
+
+These are the plugin's own tools (`mcp__plugin_creators-studio_image__*`). If a legacy `nanobanana-mcp` server also shows up, do not use it: it can only call shut-down models.
 
 **Fallback chain (if MCP unavailable):**
 1. Direct Gemini API: `python3 ${CLAUDE_SKILL_DIR}/scripts/generate.py --prompt "..."`
@@ -161,7 +163,7 @@ For `/create-image edit`, enhance the instruction -- don't pass raw text. "Remov
 
 1. Generate initial concept with full prompt
 2. Refine with specific, targeted changes (not full re-descriptions)
-3. Session maintains character/style consistency across turns
+3. Use the `chat` tool with one `session` name per subject; it keeps character/style consistency across turns
 4. Use Progressive Enhancement: Composition → Lighting → Details → Polish
 
 ## Slide Deck Pipeline (`/create-image slides`)
@@ -183,12 +185,12 @@ Default: 16:9, 4K. Use `--mode background` or `--mode complete`.
 
 | Scenario | Model | Resolution |
 |----------|-------|-----------|
-| Quick draft | `gemini-2.5-flash-image` | 512/1K |
-| Standard | `gemini-3.1-flash-image-preview` | 2K |
-| Quality/Print | `gemini-3.1-flash-image-preview` | 4K |
-| Text-heavy | `gemini-3.1-flash-image-preview` | 2K, thinking: high |
+| Quick draft | `gemini-nano-banana-2.1` (or `gemini-3.1-flash-lite-image` for speed) | 1K |
+| Standard | `gemini-nano-banana-2.1` | 2K |
+| Quality/Print | `gemini-nano-banana-2.1` | 4K |
+| Text-heavy | `gemini-nano-banana-2.1` | 2K, thinking: high |
 
-Default: `gemini-3.1-flash-image-preview`. See `references/gemini-models.md` for full specs.
+Default: `gemini-nano-banana-2.1` (no `512`, no free tier), for the MCP tools and the scripts alike. See `references/gemini-models.md` for full specs.
 
 ## /create-image reverse
 

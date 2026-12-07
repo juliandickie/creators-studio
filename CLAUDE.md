@@ -21,8 +21,10 @@ Specifically:
   file had been read first - the "describe the scene, don't list keywords"
   rule was already in the official guide.
 - **`../dev-docs/google-nano-banana-2-llms.md`** is the Replicate model card
-  confirming the Replicate `google/nano-banana-2` is the same
-  `gemini-3.1-flash-image-preview` model as the direct Gemini API path.
+  confirming the Replicate `google/nano-banana-2` is the same Gemini 3.1 Flash
+  Image model as the direct Gemini API path. Since v4.11.0 both paths use
+  Nano Banana 2.1 instead; its model cards are not pinned in `dev-docs/` yet,
+  so read `references/models/nano-banana-2.1.md` and its linked Google pages.
 - **`../dev-docs/elevenlabs-best-practices.md`** is the condensed ElevenLabs
   prompt-engineering guide - consult before tuning narration tags or voice
   design prompts.
@@ -48,11 +50,14 @@ This repo follows the official Claude Code plugin layout:
 - `skills/create-image/` -- The main skill (SKILL.md + references + scripts)
 - `agents/` -- Subagents (brief-constructor)
 
-## Model status (as of March 2026)
+## Model status (checked 2026-12-07 against Google's deprecations page)
 
-- `gemini-3.1-flash-image-preview` -- **Active default.** Nano Banana 2.
-- `gemini-2.5-flash-image` -- **Active.** Nano Banana original. Budget/free tier.
-- `gemini-3-pro-image-preview` -- **DEAD.** Shut down March 9, 2026. Do not use.
+- `gemini-nano-banana-2.1` - **Active default** (v4.11.0+). Nano Banana 2.1. 1K/2K/4K, no 512, no free tier. Verified live 2026-12-07.
+- `gemini-3.1-flash-image` - **Active.** Nano Banana 2 GA. The only model with 512. About twice the 2.1 price.
+- `gemini-3.1-flash-lite-image` - **Active.** Nano Banana 2 Lite. 1K only, fastest. Google's replacement for 2.5 Flash Image.
+- `gemini-2.5-flash-image` - **Retiring.** Shuts down 2027-03-15. No script pins it.
+- `gemini-3.1-flash-image-preview` and `gemini-3-pro-image-preview` - **Shut down 2026-06-25.** Do not use. The 3.1 preview id still answered on 2026-12-07, but can stop at any time.
+- The plugin ships its own image MCP server since v4.11.0 (`skills/create-image/scripts/mcp_server.py`, registered by `.mcp.json`). It replaced `@ycse/nanobanana-mcp` 1.1.1, which only accepted the two shut-down preview ids. Never re-introduce a third-party image MCP that pins model ids.
 
 ## How to test changes
 
@@ -92,7 +97,7 @@ This repo follows the official Claude Code plugin layout:
 | `skills/create-image/references/gemini-models.md` | Model roster, routing table, resolution tables, input limits. Update when Google releases new models. |
 | `skills/create-image/references/prompt-engineering.md` | The prompt construction system: 5-component formula, 11 domain modes, PEEL strategy, brand guide integration. Update when Google publishes new guidance. |
 | `skills/create-image/references/mcp-tools.md` | MCP tool parameter reference. Update when Google changes the API. |
-| `skills/create-image/references/replicate.md` | Replicate backend API reference (`google/nano-banana-2`). |
+| `skills/create-image/references/replicate.md` | Replicate backend API reference (`google/nano-banana-2.1` since v4.11.0). |
 | `skills/create-image/references/presets.md` | Brand Style Guide schema (17 fields, 8 optional for brand guides). |
 | `skills/create-image/references/social-platforms.md` | **v4.1.2+** 87 image placement specs across 16 platforms (restored Pinterest/Threads/Snapchat/Google Ads/Spotify + added Telegram/Signal/WhatsApp/ManyChat/BlueSky). Max-quality upload dimensions. Loaded by `/create-image social`. |
 | `skills/create-video/references/social-platforms.md` | **v4.1.2+ (NEW)** 37 video placement specs across 14 platforms with `duration_min_s` and `duration_max_s` per placement. Data-only reference in v4.1.2; consumed by `/create-video social` (planned v4.2.0). BlueSky specs best-guess; Signal and ManyChat have no native video. |
@@ -101,7 +106,9 @@ This repo follows the official Claude Code plugin layout:
 | `skills/create-image/references/setup.md` | Setup, install, update, status, sharing guide. Loaded on demand by `/create-image setup/status/update`. |
 | `skills/create-image/presets/*.json` | 12 example brand guide presets. Copy to `~/.creators-studio/presets/` (v4.2.2+; auto-migrates from `~/.banana/presets/`). |
 | `skills/create-image/scripts/slides.py` | Slide deck batch generation (generate, estimate, template subcommands). |
-| `skills/create-image/scripts/generate.py` | Direct Gemini API fallback for generation. Uses urllib.request (stdlib). |
+| `skills/create-image/scripts/generate.py` | Direct Gemini API generation, and the shared Gemini helpers: `post_gemini()` (retries 429/500/503, key in the `x-goog-api-key` header), `resolve_api_key()`, `image_ext()` (file extension from image bytes; Gemini returns JPEG). v4.11.0: up to 14 `--reference-image`, optional `history` for multi-turn. Uses urllib.request (stdlib). |
+| `skills/create-image/scripts/mcp_server.py` | **v4.11.0** The plugin's own image MCP server (stdio JSON-RPC, stdlib only), registered by the root `.mcp.json`. Tools: `generate_image`, `edit_image`, `chat` (multi-turn, keeps thoughtSignature parts), `describe_image` (text model, `gemini-4-neon`). Wraps `generate.py`/`edit.py`; captures their stdout errors as `isError` results. Replaced `@ycse/nanobanana-mcp`. |
+| `.mcp.json` | **v4.11.0** Registers `mcp_server.py` as the plugin's `image` MCP server via `${CLAUDE_PLUGIN_ROOT}`. |
 | `skills/create-image/scripts/edit.py` | Direct Gemini API fallback for editing. Uses urllib.request (stdlib). |
 | `skills/create-image/scripts/replicate_generate.py` | Replicate API fallback for generation. Uses urllib.request (stdlib). |
 | `skills/create-image/scripts/replicate_edit.py` | Replicate API fallback for editing. Uses urllib.request (stdlib). |
@@ -196,7 +203,7 @@ Previous floor was 3.6+, inherited from the 2023-era `banana-claude` fork. That 
 - The old "banned keywords" list (`"8K"`, `"masterpiece"`, `"ultra-realistic"`, `"high resolution"`) is useless on Gemini 3.1 but not harmful. Cut them to save tokens; don't panic if a user's source prompt contains them.
 - NEVER mention "logo" in Presentation mode prompts -- the model generates unwanted logo artifacts. Describe the area as "clean negative space" instead. Logos are composited in presentation software.
 - Brand Style Guide fields in presets are optional -- old presets without them continue to work.
-- Fallback chain: MCP (primary) -> Direct Gemini API -> Replicate.
+- Fallback chain: the plugin's image MCP server (primary; same code as generate.py/edit.py) -> Direct Gemini API scripts -> Replicate.
 - **v3.7.1 audio architecture**: For multi-clip stitched VEO sequences that need narration or seam-free music, use `elevenlabs_audio.py pipeline` to replace the entire audio bed instead of relying on VEO's emergent audio. VEO's clip-locked music intro/outro envelopes create audible seams when concatenated; the v3.7.1 pipeline replaces them with a single continuous track. See `skills/create-video/references/elevenlabs-audio.md`.
 - **v3.7.1 narration line-length rule**: For VEO native narration, target line word count = `duration_seconds × (voice_wpm / 60)`. ~16 words for an 8s clip at native VEO narrator pace (~120 wpm). Shorter lines trigger a known failure mode where VEO sings the line to fill time. Per-voice WPM differs (Daniel ~137, Nano Banana Narrator ~159) - see F8 in `references/video-audio.md`.
 - **v3.7.1 narrator + visible character constraint**: When a human is visible in the VEO frame, prompting `"A narrator says..."` will cause VEO to lip-sync them to the line regardless of `NOT speaking, mouth closed` constraints. Workarounds: (a) frame the human without face visible, (b) use the v3.7.1 audio replacement pipeline to override VEO's lip-synced audio. See F1-F2 in `references/video-audio.md`.

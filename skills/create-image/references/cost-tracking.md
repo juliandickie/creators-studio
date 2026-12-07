@@ -6,30 +6,26 @@
 
 | Model | Resolution | Cost/Image | Notes |
 |-------|-----------|-----------|-------|
-| 3.1 Flash | 512 | $0.020 | Quick drafts |
-| 3.1 Flash | 1K | $0.039 | Standard (default) |
-| 3.1 Flash | 2K | $0.078 | Quality assets |
-| 3.1 Flash | 4K | $0.156 | Print/hero images |
-| 2.5 Flash | 512 | $0.020 | Draft fallback |
-| 2.5 Flash | 1K | $0.039 | Standard fallback |
+| Nano Banana 2.1 (`gemini-nano-banana-2.1`) | 1K | $0.0336 | Drafts, web |
+| Nano Banana 2.1 | 2K | $0.0504 | Plugin default |
+| Nano Banana 2.1 | 4K | $0.113 | Print/hero images |
+| Nano Banana 2 (`gemini-3.1-flash-image`) | 512 / 1K / 2K / 4K | $0.045 / $0.067 / $0.101 / $0.151 | Only model with 512 |
+| Nano Banana 2 Lite (`gemini-3.1-flash-lite-image`) | 1K | $0.0336 | 1K only, fastest |
 | Batch API | Any | 50% of above | Asynchronous, higher latency |
-| Replicate (`google/nano-banana-2`) | Any | ~$0.05 est. | Per-second compute, check replicate.com/pricing |
+| Replicate (`google/nano-banana-2.1`) | 1K / 2K / 4K | $0.0336 / $0.0504 / $0.1134 | Billed per output image |
 
-Pricing is approximate, based on ~1,290 output tokens per image.
-Research suggests actual costs may be ~$0.067/img. Verify at https://ai.google.dev/gemini-api/docs/pricing
+Prices are per output image, from Google's model pages and Replicate's model pages, checked 2026-12-07.
+Re-check at https://ai.google.dev/gemini-api/docs/pricing before quoting a batch.
 
-## Free Tier Limits
+## Free Tier
 
-- ~10 requests per minute (RPM)
-- ~500 requests per day (RPD)
-- Per Google Cloud project, resets midnight Pacific
-- Note: Replicate does NOT have a free tier; all usage is billed per-second compute
+None of the current image models (Nano Banana 2.1, 2, 2 Lite) has a free tier on the Gemini API, and Replicate has none either. Every image is billed.
 
 ## Cost Tracker Commands
 
 ```bash
 # Log a generation
-cost_tracker.py log --model gemini-3.1-flash-image-preview --resolution 1K --prompt "coffee shop hero"
+cost_tracker.py log --model gemini-nano-banana-2.1 --resolution 2K --prompt "coffee shop hero"
 
 # View summary (total + last 7 days)
 cost_tracker.py summary
@@ -38,7 +34,7 @@ cost_tracker.py summary
 cost_tracker.py today
 
 # Estimate before batch
-cost_tracker.py estimate --model gemini-3.1-flash-image-preview --resolution 1K --count 10
+cost_tracker.py estimate --model gemini-nano-banana-2.1 --resolution 2K --count 10
 
 # Reset ledger
 cost_tracker.py reset --confirm

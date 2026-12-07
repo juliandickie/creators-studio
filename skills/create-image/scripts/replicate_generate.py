@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Creators Studio -- Replicate API Backend: Image Generation
 
-Generate images via the Replicate API using google/nano-banana-2.
+Generate images via the Replicate API using google/nano-banana-2.1.
 Uses only Python stdlib (no pip dependencies).
 
 Usage:
@@ -21,7 +21,7 @@ import urllib.request
 from datetime import datetime
 from pathlib import Path
 
-MODEL = "google/nano-banana-2"
+MODEL = "google/nano-banana-2.1"
 DEFAULT_RESOLUTION = "2K"
 DEFAULT_RATIO = "1:1"
 DEFAULT_FORMAT = "png"
@@ -42,7 +42,7 @@ REPLICATE_USER_AGENT = "creators-studio/3.8.1 (+https://github.com/juliandickie/
 VALID_RATIOS = {"1:1", "16:9", "9:16", "4:3", "3:4", "2:3", "3:2",
                 "4:5", "5:4", "21:9", "1:4", "4:1", "1:8", "8:1",
                 "match_input_image"}
-VALID_RESOLUTIONS = {"512", "1K", "2K", "4K"}
+VALID_RESOLUTIONS = {"1K", "2K", "4K"}  # nano-banana-2.1 on Replicate has no 512
 VALID_FORMATS = {"jpg", "png"}
 MAX_IMAGE_INPUTS = 14
 
@@ -207,7 +207,7 @@ def download_image(image_url, output_format):
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Generate images via Replicate API (google/nano-banana-2)")
+    parser = argparse.ArgumentParser(description="Generate images via Replicate API (google/nano-banana-2.1)")
     parser.add_argument("--prompt", required=True, help="Image generation prompt")
     parser.add_argument("--image-input", action="append", default=None,
                         help="Path to a reference image (can be repeated, max 14)")
@@ -266,6 +266,9 @@ def main():
 
     # Download generated image
     output_url = result.get("output")
+    # nano-banana-2.1 returns a one-item list of URLs; older models returned a string
+    if isinstance(output_url, list) and output_url:
+        output_url = output_url[0]
     if not output_url or not isinstance(output_url, str):
         print(json.dumps({"error": True, "message": f"Unexpected output format: {output_url}"}))
         sys.exit(1)

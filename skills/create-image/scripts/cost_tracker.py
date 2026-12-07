@@ -27,23 +27,27 @@ from scripts.paths import costs_path as _creators_costs_path  # noqa: E402
 
 LEDGER_PATH = _creators_costs_path()
 
-# Cost per image in USD (approximate, based on ~1,290 output tokens)
+# Cost per image in USD, from Google's model pages and Replicate's model
+# pages (verified 2026-12-07). Nano Banana 2.1 and 2 Lite have no free tier.
 PRICING = {
-    "gemini-3.1-flash-image-preview": {
-        "512": 0.020,
-        "1K": 0.039,
-        "2K": 0.078,
-        "4K": 0.156,
+    "gemini-nano-banana-2.1": {
+        "1K": 0.0336,
+        "2K": 0.0504,
+        "4K": 0.113,
     },
-    "gemini-2.5-flash-image": {
-        "512": 0.020,
-        "1K": 0.039,
+    "gemini-3.1-flash-image": {
+        "512": 0.045,
+        "1K": 0.067,
+        "2K": 0.101,
+        "4K": 0.151,
     },
-    "replicate/nano-banana-2": {
-        "512": 0.050,
-        "1K": 0.050,
-        "2K": 0.050,
-        "4K": 0.050,
+    "gemini-3.1-flash-lite-image": {
+        "1K": 0.0336,
+    },
+    "replicate/nano-banana-2.1": {
+        "1K": 0.0336,
+        "2K": 0.0504,
+        "4K": 0.1134,
     },
     # VEO video models (keyed by duration instead of resolution).
     # Rates per Google Cloud Vertex AI pricing (April 2026):
@@ -281,8 +285,8 @@ def _lookup_cost(model, resolution, *, duration_s=None, audio_enabled=None, batc
                 model_pricing = PRICING[key]
                 break
     if not model_pricing:
-        print(f"Warning: Unknown model '{model}', using 3.1 Flash pricing", file=sys.stderr)
-        model_pricing = PRICING["gemini-3.1-flash-image-preview"]
+        print(f"Warning: Unknown model '{model}', using Nano Banana 2.1 pricing", file=sys.stderr)
+        model_pricing = PRICING["gemini-nano-banana-2.1"]
 
     # v4.3.0: subscription-billed models (ElevenLabs Scribe v2 STT). No marginal
     # per-call PAYG rate exists, so log 0.0 rather than fabricate a price. The
@@ -384,7 +388,7 @@ def _lookup_cost(model, resolution, *, duration_s=None, audio_enabled=None, batc
     valid_resolutions = {"512", "1K", "2K", "4K"}
     if resolution not in valid_resolutions:
         print(f"Warning: Unknown resolution '{resolution}', using 1K pricing", file=sys.stderr)
-    cost = model_pricing.get(resolution, model_pricing.get("1K", 0.039))
+    cost = model_pricing.get(resolution, model_pricing.get("1K", 0.0336))
     if batch:
         cost *= BATCH_DISCOUNT
     return cost

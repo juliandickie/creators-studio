@@ -72,7 +72,7 @@ As of v4.2.1, the registry supports six pricing modes:
 - **Fabric 1.0** (`veed/fabric-1.0`) - audio-driven talking-head lip-sync
 - **DreamActor M2.0** (`bytedance/dreamactor-m2.0`) - motion transfer from video to image subject
 - **Recraft Vectorize** (`recraft-ai/recraft-vectorize`) - raster to SVG
-- **Nano Banana 2** (`google/nano-banana-2`) - fallback for image generation (Gemini direct is primary)
+- **Nano Banana 2.1** (`google/nano-banana-2.1`) - fallback for image generation (Gemini direct is primary). `google/nano-banana-2` stays registered as an alternative
 - **VEO 3.1 Lite / Fast / Standard** (`google/veo-3.1-lite/fast/`) - v4.2.1 Vertex retirement target, opt-in video backup
 - **Lyria 2 / 3 / 3 Pro** (`google/lyria-2/3/3-pro`) - v4.2.1 music generation, used when `--music-source lyria`
 

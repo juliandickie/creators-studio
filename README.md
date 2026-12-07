@@ -12,7 +12,7 @@
 Let an AI that's been trained on the best practices for every model write the prompts for you, instead of spending hours teaching yourself to prompt-engineer a moving target.
 
 [![Claude Code Skill](https://img.shields.io/badge/Claude%20Code-Skill-blue)](https://claude.ai/claude-code)
-[![Version](https://img.shields.io/badge/version-4.10.0-coral)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-4.11.0-coral)](CHANGELOG.md)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
 <details>
@@ -125,7 +125,6 @@ Three creative surfaces, one Creative Director.
 
 - [Claude Code](https://claude.ai/claude-code) installed and working
 - [Git](https://git-scm.com/) installed
-- [Node.js 18+](https://nodejs.org/) installed (for the MCP server)
 
 ### Install (recommended - native plugin marketplace)
 
@@ -154,15 +153,15 @@ Use `/reload-plugins` after edits to pick up changes without restarting.
 
 ### Configure your Google AI API key
 
-Get a free key at [Google AI Studio](https://aistudio.google.com/apikey), then in Claude Code:
+Get a key at [Google AI Studio](https://aistudio.google.com/apikey) with billing enabled, then in Claude Code:
 
 ```
 /create-image setup
 ```
 
-Claude walks you through the key setup conversationally. Your key is saved to `~/.claude/settings.json` (for the MCP server) and `~/.creators-studio/config.json` (for fallback scripts; v4.2.2+ - auto-migrates from the legacy `~/.banana/config.json` on first run). Keys never leave your machine and are never sent to GitHub.
+Claude walks you through the key setup conversationally. Your key is saved to `~/.creators-studio/config.json`, where the plugin's own image server and the fallback scripts read it (v4.2.2+ - auto-migrates from the legacy `~/.banana/config.json` on first run). Keys never leave your machine and are never sent to GitHub.
 
-> **Free tier:** ~5-15 images per minute, ~20-500 per day. No credit card required.
+> **Image cost:** about $0.05 per 2K image on Nano Banana 2.1. The current Gemini image models have no free tier.
 >
 > **Video generation (paid):** Kling v3 Std at $0.02/s via Replicate ($0.16 per 8s clip). VEO 3.1 opt-in backup requires Google Cloud billing.
 
@@ -186,7 +185,7 @@ The first command refreshes the marketplace catalog from GitHub; the second pull
 <details>
 <summary><b>🔧 Optional: Replicate as fallback backend</b></summary>
 
-Replicate provides an alternative API backend using `google/nano-banana-2` for images and is the required backend for Kling v3 video and Fabric 1.0 lip-sync. Useful when the MCP server isn't available, or if you prefer simpler auth.
+Replicate provides an alternative API backend using `google/nano-banana-2.1` for images and is the required backend for Kling v3 video and Fabric 1.0 lip-sync. Useful when the MCP server isn't available, or if you prefer simpler auth.
 
 1. Get a token at [replicate.com/account/api-tokens](https://replicate.com/account/api-tokens)
 2. In Claude Code: `/create-image setup replicate`
@@ -375,7 +374,7 @@ Creators Studio is model-agnostic - models are swapped in and out based on empir
 
 | Surface | Default | Alternative | Specialist |
 |---|---|---|---|
-| **Image** | Gemini 3.1 Flash (free tier) | Gemini 2.5 Flash · Replicate `google/nano-banana-2` | - |
+| **Image** | Nano Banana 2.1 ($0.05 per 2K image) | Nano Banana 2 Lite · Replicate `google/nano-banana-2.1` | - |
 | **Video** | Kling v3 Std ($0.02/s, 1080p) | VEO 3.1 Lite/Fast/Standard (opt-in, `--provider veo`) | DreamActor M2.0 (deferred to v4.1.x) |
 | **Music** | ElevenLabs Music (won 12-0 bake-off) | Lyria 2 ($0.06/clip, supports negative-prompt) | - |
 | **Voice/TTS** | ElevenLabs (custom design + cloning) | - | - |
@@ -405,12 +404,13 @@ creators-studio/                       # Claude Code Plugin
 ├── .claude-plugin/
 │   ├── plugin.json                    # Plugin manifest
 │   └── marketplace.json               # Marketplace catalog
+├── .mcp.json                          # Registers the plugin's image MCP server (v4.11.0+)
 ├── skills/create-image/               # Image skill
 │   ├── SKILL.md                       # Creative Director orchestrator (~270 lines)
 │   ├── references/                    # 19 reference guides, loaded on demand
 │   │   ├── prompt-engineering.md      # 5-component formula, 11 domain modes, PEEL
 │   │   ├── gemini-models.md           # Model specs, resolution tables, input limits
-│   │   ├── mcp-tools.md               # MCP tool parameters and responses
+│   │   ├── mcp-tools.md               # Image MCP server tools (generate, edit, chat, describe)
 │   │   ├── replicate.md               # Replicate backend API reference
 │   │   ├── social-platforms.md        # 87 sizes × 16 platforms at max-quality specs (image side)
 │   │   ├── brand-builder.md           # Conversational brand guide flow
@@ -428,7 +428,7 @@ creators-studio/                       # Claude Code Plugin
 │   │   ├── multi-format.md            # PNG/WebP/JPEG multi-size conversion
 │   │   └── setup.md                   # Guided API key configuration
 │   ├── presets/                       # 12 example brand guide JSONs
-│   └── scripts/                       # 20 stdlib-only Python scripts (no pip deps)
+│   └── scripts/                       # stdlib-only Python scripts (no pip deps), incl. mcp_server.py
 ├── skills/create-video/               # Video skill
 │   ├── SKILL.md                       # Video Creative Director orchestrator (~295 lines)
 │   ├── scripts/
@@ -476,7 +476,7 @@ creators-studio/                       # Claude Code Plugin
 │   │   └── gemini-direct.md           # (placeholder; backend refactor deferred)
 │   └── models/                        # One per canonical model (capabilities, constraints, prompt notes)
 │       ├── kling-v3.md, kling-v3-omni.md
-│       ├── nano-banana-2.md
+│       ├── nano-banana-2.md, nano-banana-2.1.md
 │       ├── fabric-1.0.md, dreamactor-m2.0.md
 │       ├── recraft-vectorize.md
 │       └── veo-3.1.md                 # (placeholder; content lands in v4.2.1)
@@ -493,7 +493,14 @@ creators-studio/                       # Claude Code Plugin
 ## Release History
 
 <details open>
-<summary><b>🎙️ v4.10.0 (current) - Eleven v4 narration and Scribe v3 transcripts · 2026-12-07</b></summary>
+<summary><b>🍌 v4.11.0 (current) - Nano Banana 2.1 image model · 2026-12-07</b></summary>
+
+Images now come from Google's Nano Banana 2.1, which renders text more cleanly, keeps characters consistent across edits, and costs about half as much per image as Nano Banana 2. The plugin now ships its own image server, so no third-party package can pin you to a model Google has retired, and multi-turn chat sessions keep your character on model.
+
+</details>
+
+<details>
+<summary><b>🎙️ v4.10.0 - Eleven v4 narration and Scribe v3 transcripts · 2026-12-07</b></summary>
 
 Narration and transcripts now run on ElevenLabs' newest voice and speech-to-text models, at the same price. That means ElevenLabs' most expressive voice model and transcripts with fewer errors, with the previous models still one flag away.
 
@@ -668,9 +675,8 @@ See [CHANGELOG.md](CHANGELOG.md) for the full release notes including technical 
 **Required for all workflows:**
 - [Claude Code](https://claude.ai/claude-code)
 - [Git](https://git-scm.com/)
-- [Node.js 18+](https://nodejs.org/) - for the MCP server
 - [Python 3.6+](https://www.python.org/) - system Python is fine; all plugin scripts use `urllib.request` with zero pip dependencies
-- Google AI API key - [free tier](https://aistudio.google.com/apikey), no credit card required
+- Google AI API key - [get one here](https://aistudio.google.com/apikey). Image generation needs billing enabled, because the current Nano Banana models have no free tier
 
 **Optional command-line tools - each unlocks specific features:**
 
@@ -698,7 +704,7 @@ rm -rf ~/.creators-studio              # removes API keys, custom voices, preset
 rm -rf ~/.banana                       # legacy directory (pre-v4.2.2; only present after upgrades)
 ```
 
-Then remove the MCP server entry from `~/.claude/settings.json`.
+If you used a version before v4.11.0, also remove the old image server: `claude mcp remove nanobanana-mcp`.
 
 ## License
 

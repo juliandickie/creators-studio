@@ -7,7 +7,7 @@
 
 - **Repo:** https://github.com/juliandickie/creators-studio
 - **Origin:** https://github.com/AgriciDaniel/banana-claude (forked at v1.4.1, detached at v2.1.0)
-- **Current version:** 4.5.0
+- **Current version:** 4.11.0
 - **Local path:** `/Users/juliandickie/code/creators-studio-project/creators-studio/`
 - **Plugin layout:** `.claude-plugin/` + `skills/create-image/` (image) + `skills/create-video/` (video) + `skills/create-transcript/` (speech-to-text) + `agents/`
 
@@ -957,6 +957,36 @@ VEO Lite is now ~4× **cheaper** than Kling at comparable settings. Doesn't chan
 5. Non-ElevenLabs audit by a Sonnet subagent, spot-checked: `gemini-3.1-flash-image-preview` (the direct-API image default) was shut down by Google on 2026-06-25, replacement `gemini-nano-banana-2.1`. `gemini-2.5-flash-image` shuts down 2027-03-15. The agent's claim that `google/veo-3.1-lite` was gone from Replicate was wrong: the API lists it.
 
 **Session spend:** four short TTS samples, four WPM measurements, three 14 s Scribe calls (subscription credits).
+
+### Session 32 (2026-12-07) - v4.11.0 Nano Banana 2.1 image models
+
+**Scope:** move the image models off ids Google has shut down or is retiring, then test them live. Started from a 2026-12-07 model audit.
+
+1. Confirmed on Google's deprecations and models pages: `gemini-3.1-flash-image-preview` shut down 2026-06-25 (replacement `gemini-nano-banana-2.1`), `gemini-2.5-flash-image` shuts down 2027-03-15 (replacement `gemini-3.1-flash-lite-image`).
+2. Found the audit premise only half right. The preview id still generated an image on 2026-12-07, so the direct path had not been failing since June. It can stop at any time.
+3. Swapped `DEFAULT_MODEL` in nine image scripts, the pricing tables, the Replicate slug (`google/nano-banana-2.1`), the registry and the docs. Prices come from the model pages: 2.1 costs about half of Nano Banana 2, and nothing has a free tier any more.
+4. Live checks: direct Gemini 2K 4:3 (2400x1792, text correct), Replicate 1K 16:9 (1376x768, text correct). A 512 request to 2.1 returns a free HTTP 400.
+5. Fixed `replicate_generate.py`, which rejected Replicate's one-item list output.
+6. A ponytail review of the diff found more, all fixed: `abtester.py` sent unknown fields and failed on every call (verified live after the fix), `generate.py` offered `--thinking low` which 2.1 rejects, `content_pipeline.py` pointed its video step at the pre-v4.0.0 `skills/video/` path, `setup_mcp.py` implied the MCP server runs 2.1, and five scripts kept their own copies of the price table (now one table in `cost_tracker.py`).
+7. 5 new tests (276 total).
+
+**MCP finding:** `@ycse/nanobanana-mcp` 1.1.1 (latest, published 2026-03-03) only accepts the two shut-down preview ids. Setting `NANOBANANA_MODEL` cannot fix it. Options: fork or patch the package, ask upstream, or make the direct path primary.
+
+**Session spend:** four Gemini images (about $0.15) and one Replicate image ($0.0336).
+
+**Part 2, same day (user asked to tackle the three open items, with a ponytail review after every step):**
+
+1. **Own MCP server.** The user chose to build one rather than depend on an upstream. A background agent read two newer npm servers (`@fjacquet/nano-banana-mcp` 3.3.0, `@kindlmann/nano-banana-mcp` 2.1.0) for lessons. `mcp_server.py` (stdio JSON-RPC, stdlib) wraps `generate.py`/`edit.py`, registered by `.mcp.json`. Tools: `generate_image`, `edit_image`, `chat` (multi-turn via a new `history` argument on `generate_image`, keeping `thoughtSignature` parts), `describe_image` (`gemini-4-neon`, because Nano Banana 2.1 ignores text-only requests). Nested `claude -p --plugin-dir .` showed the three plugin tools loading.
+2. **File names follow the bytes.** Google's `generateContent` has no PNG output option (three field names tried, all rejected free), so `image_ext()` names files by their magic bytes in six scripts; storyboards keep the real extension.
+3. **14 reference images.** Live: 5 references fused into one scene, and a 28.6 MB request was accepted.
+4. Retry loops in `generate.py` and `edit.py` merged into `post_gemini()`; the key moved from the URL query to the `x-goog-api-key` header.
+5. `setup_mcp.py` saves the key only; `validate_setup.py` checks `.mcp.json` and notes a legacy `nanobanana-mcp` registration.
+6. The review loop on the server found three issues, all fixed: chat history stored the model's reply as the user's turn (so earlier instructions were lost), the tools would upload any file (now images only), and a non-object JSON line could end the server. Re-verified live with a two-turn owl chat.
+7. 288 tests pass (after merging v4.10.0 from main).
+
+**Spend, part 2:** about ten 1K Gemini images (about $0.35) and a few text calls.
+
+**Not done here:** the user's own `~/.claude.json` still registers `nanobanana-mcp` (needs their go to remove). Nano Banana 2.1 model cards are not pinned in `../dev-docs/`. `abtester.py`, `slides.py`, `social.py` and `brandbook.py` still carry their own request loops rather than `post_gemini()`.
 
 ## Expansion Roadmap
 

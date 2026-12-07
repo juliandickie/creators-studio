@@ -5,6 +5,37 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.11.0] - 2026-12-07
+
+### Added
+
+- **The plugin ships its own image MCP server** (`skills/create-image/scripts/mcp_server.py`, registered by a new root `.mcp.json`). It replaces the third-party `@ycse/nanobanana-mcp`, whose latest release (1.1.1) hard-codes the two Gemini image models Google shut down on 2026-06-25 and cannot reach Nano Banana 2.1. Stdlib Python over stdio, no Node.js needed. Four tools: `generate_image`, `edit_image`, `chat` (multi-turn, sends Gemini's `thoughtSignature` parts back so characters stay consistent) and `describe_image` (text description from `gemini-4-neon`, for `/create-image reverse`). The model is a free string, so a retired id returns Google's own error instead of being silently swapped. The tools refuse to upload any file that is not a JPEG, PNG, WebP or GIF, because their paths come from whatever text Claude has read. Lessons taken from reading two newer third-party servers: name files by their real format, retry 5xx, return `isError` with Google's message, keep keys out of tool calls. Verified live on 2026-12-07: generate, edit (red to yellow bike), a two-turn fox chat, describe, and Claude Code loading the tools from `.mcp.json`.
+- **`generate.py` accepts up to 14 `--reference-image` paths** (was 3), matching Nano Banana 2.1. Verified live with 5 references in one scene and with a 28.6 MB request.
+
+### Changed
+
+- **Image generation moved to Nano Banana 2.1 (`gemini-nano-banana-2.1`).** Google shut down `gemini-3.1-flash-image-preview` on 2026-06-25 and names 2.1 as its replacement ([deprecations page](https://ai.google.dev/gemini-api/docs/deprecations), read 2026-12-07). Every image script (`generate.py`, `edit.py`, `social.py`, `slides.py`, `batch.py`, `abtester.py`, `content_pipeline.py`, `brandbook.py`, `setup_mcp.py`) now defaults to it. The request body is unchanged: `generateContent` with `imageConfig.aspectRatio` and `imageConfig.imageSize` works as before.
+- **Verified against the live API on 2026-12-07.** `generate.py` with the new default at 2K and 4:3 returned a 2400x1792 image with correctly spelled product text, matching Google's size table. `replicate_generate.py` on `google/nano-banana-2.1` at 1K and 16:9 returned 1376x768.
+- **Replicate fallback moved to `google/nano-banana-2.1`.** It takes the same inputs as `google/nano-banana-2` but has no `512`, so `replicate_generate.py` and `replicate_edit.py` now accept `1K`, `2K` and `4K` only.
+- **`gemini-2.5-flash-image` is no longer pinned anywhere.** Google shuts it down on 2027-03-15. Pricing tables and docs now name `gemini-3.1-flash-lite-image` (Nano Banana 2 Lite, 1K only, not tuned for multiple reference images or multi-turn editing) as the budget option.
+- **Image prices corrected from Google's and Replicate's model pages.** Nano Banana 2.1 costs $0.0336 (1K), $0.0504 (2K) and $0.113 (4K) per image, about half the Nano Banana 2 price. None of the current models has a free tier. `batch.py`, `slides.py`, `brandbook.py`, `content_pipeline.py` and `abtester.py` now take prices from `cost_tracker.py` instead of keeping their own copies. `batch.py` and `slides.py` use its `_lookup_cost()`, so a batch CSV row that still names `gemini-3.1-flash-image-preview` gets that model's real price ($0.067 at 1K), not the cheaper 2.1 price. The video storyboard frame cost and the docs use the new numbers. The registry's old Nano Banana 2 rates ($0.002 per 1K image on Gemini, $0.003 on Replicate) were 22 to 34 times too low.
+- **Model registry.** New `nano-banana-2.1` entry is the image `family_defaults` model. `nano-banana-2` stays registered on the GA id `gemini-3.1-flash-image`, the only current model with `512` output. 16 new tests (288 total after merging v4.10.0) cover shut-down image slugs in the registry, image prices, the Replicate list output, file naming, storyboard frames, multi-turn history and the MCP server.
+
+- **Shared Gemini request code.** `generate.py` now holds `post_gemini()` (retries HTTP 429, 500 and 503; sends the key in the `x-goog-api-key` header instead of the URL) and `resolve_api_key()`; `edit.py` and the MCP server use them instead of their own copies.
+- **`/create-image setup` only saves the key** to `~/.creators-studio/config.json`. It no longer registers an MCP server in `~/.claude/settings.json`; `--remove` cleans up the legacy `nanobanana-mcp` entry, and `validate_setup.py` notes one if it is still registered.
+
+### Fixed
+
+- **Images were saved as JPEG bytes under a `.png` name.** Gemini returns JPEG, and every script wrote `.png`. `generate.py`, `edit.py`, `abtester.py`, `slides.py`, `social.py` and `brandbook.py` now name files by their bytes (`image_ext()`), the brand book links and data URIs follow, the macOS `sips` resize converts to real PNG, and storyboards keep the real extension (`video_sequence._frame_file()` finds either). This matters downstream: the Replicate helpers pick the MIME type from the extension, so a storyboard frame was sent to Kling labelled as PNG.
+- **`replicate_generate.py` rejected a successful Nano Banana 2.1 result**, because Replicate returns the output URL inside a one-item list. It now takes the first item, as `replicate_edit.py` already did.
+- **`/create-image ab-test` failed on every call.** `abtester.py` sent `imageSizeOptions` and `aspectRatio` straight under `generationConfig`, and the Gemini API rejects both with HTTP 400 "Unknown name". It now sends `imageConfig` like `generate.py`, and reports the cost for the resolution it used instead of a fixed 2K price. Verified live on 2026-12-07 (1K, 1024x1024).
+- **`generate.py --thinking low` no longer reaches the API.** Nano Banana 2.1 rejects `low` with HTTP 400, so the flag now offers `minimal`, `medium` and `high`.
+- **The `video` output of `content_pipeline.py` pointed to `skills/video/`**, which became `skills/create-video/` in v4.0.0, so the step always failed with file not found.
+
+### Upgrade note
+
+- **Remove the old image server** if you registered it before v4.11.0: `claude mcp remove nanobanana-mcp`. Otherwise Claude sees two sets of image tools, and the old set can only call shut-down models.
+
 ## [4.10.0] - 2026-12-07
 
 ### Changed
@@ -148,6 +179,7 @@ If the migration produces an unexpected result, users can:
 - **Empirical bake-off** PixVerse V6 vs Kling v3 Std vs VEO 3.1 Standard.
 - **Wire PixVerse into `video_sequence.py`** as a quality-tier alternative - needs a different shape than Kling's `multi_prompt` JSON array (PixVerse uses a single structured prompt + boolean toggle).
 
+[4.11.0]: https://github.com/juliandickie/creators-studio/releases/tag/v4.11.0
 [4.10.0]: https://github.com/juliandickie/creators-studio/releases/tag/v4.10.0
 [4.9.0]: https://github.com/juliandickie/creators-studio/releases/tag/v4.9.0
 [4.8.0]: https://github.com/juliandickie/creators-studio/releases/tag/v4.8.0

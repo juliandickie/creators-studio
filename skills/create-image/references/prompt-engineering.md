@@ -223,7 +223,7 @@ use cases, let the model interpret intent first.
 
 ### Character Consistency (Multi-turn)
 
-Use `gemini_chat` and maintain descriptive anchors:
+Use the `chat` tool and maintain descriptive anchors:
 - First turn: Generate character with exhaustive physical description
 - Following turns: Reference "the same character" + repeat 2-3 key identifiers
 - Key identifiers: hair color/style, distinctive clothing, facial feature
@@ -379,7 +379,7 @@ The model may approximate or hallucinate statistics -- treat search-grounded
 infographics as drafts requiring human verification.
 
 **API configuration:** Add `"tools": [{"googleSearch": {}}]` to the generation config.
-On Replicate, use the `google_search: true` parameter for `google/nano-banana-2`.
+On Replicate, use the `google_search: true` parameter for `google/nano-banana-2.1`.
 
 ## Prompt Patterns That Don't Help (Gemini 3.1 Flash Image)
 
@@ -602,7 +602,7 @@ to Gemini's natural language format:
 
 | Source Syntax | Gemini Equivalent |
 |---------------|-------------------|
-| `--ar 16:9` | Call `set_aspect_ratio("16:9")` separately |
+| `--ar 16:9` | Pass `aspect_ratio: "16:9"` on the tool call |
 | `--v 6`, `--style raw` | Remove -- Gemini has no version/style flags |
 | `--chaos 50` | Describe variety: "unexpected, surreal composition" |
 | `--no trees` | Positive framing: "open clearing with no vegetation" |
@@ -622,7 +622,7 @@ to Gemini's natural language format:
 7. **Overlong prompts** -- Diminishing returns past ~200 words; be precise, not verbose
 8. **Text longer than ~25 characters** -- Rendering degrades rapidly past this limit
 9. **Burying key details at the end** -- In long prompts, details placed last may be deprioritized; put critical specifics (exact text, key constraints) in the first third of the prompt
-10. **Not iterating with follow-up prompts** -- Use `gemini_chat` for progressive refinement instead of trying to get everything right in one generation
+10. **Not iterating with follow-up prompts** -- Use the `chat` tool for progressive refinement instead of trying to get everything right in one generation
 11. **Contradictory instructions** -- "minimalist design with lots of intricate details" confuses the model. Pick one direction or specify a focal point: "minimalist design with one carefully chosen intricate detail as the focal point"
 12. **Impossible physics** -- "two different shadows in opposite directions from a single light source." Describe physically plausible lighting setups
 13. **Inconsistent style mixing** -- "photorealistic watercolor painting" is contradictory. Choose one: "photorealistic portrait" OR "watercolor painting portrait"

@@ -58,7 +58,7 @@ Present the analysis with THREE perspectives - how Claude sees it, how Gemini se
 
 ### Step 5: Get Gemini's Perspective
 
-Send the image to Gemini via `gemini_chat` with this prompt:
+Send the image to Gemini with the `describe_image` tool and this prompt:
 "Describe this image in precise detail as if writing a prompt to recreate it. Include: subject appearance, action/pose, setting/location, camera angle and framing, lighting setup, color grading, and overall style. Be specific about materials, textures, and atmosphere."
 
 ### Step 6: Compare and Blend
@@ -116,7 +116,7 @@ It should be a single narrative paragraph, ready to copy.]
 
 - **Aspect ratio:** [ratio]
 - **Resolution:** [recommendation]
-- **Model:** gemini-3.1-flash-image-preview
+- **Model:** gemini-nano-banana-2.1
 - **Domain mode:** [mode]
 ```
 

@@ -19,7 +19,7 @@
 ## Endpoints
 
 - Generate: `POST https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={key}`
-- Current default model: `gemini-3.1-flash-image-preview` (Nano Banana 2)
+- Current default model: `gemini-nano-banana-2.1` (Nano Banana 2.1, since v4.11.0). The old `gemini-3.1-flash-image-preview` was shut down by Google on 2026-06-25
 
 ## Critical parameter rules (carry-over from existing plugin constraints)
 
@@ -35,7 +35,7 @@ See `skills/create-image/references/prompt-engineering.md` for the full prompt c
 
 ## Fallback chain
 
-Primary: MCP (via the `@ycse/nanobanana-mcp` package) → Direct Gemini API → Replicate `google/nano-banana-2`.
+Primary: the plugin's own image MCP server (`skills/create-image/scripts/mcp_server.py`, v4.11.0+, which calls `generate.py` and `edit.py`) → Direct Gemini API scripts → Replicate `google/nano-banana-2.1`. It replaced the third-party `@ycse/nanobanana-mcp`, which could only call shut-down model ids. See `skills/create-image/references/mcp-tools.md`.
 
 This ordering survives the v4.2.0 refactor. Future `_gemini_direct.py` backend will participate in routing at the "Direct Gemini API" tier. Replicate already implements `ProviderBackend`; MCP is invoked via a different surface (Claude Code native MCP client, not a provider backend).
 

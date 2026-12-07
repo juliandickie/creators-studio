@@ -1,7 +1,7 @@
 {
   "version": 1,
   "family_defaults": {
-    "image": "nano-banana-2",
+    "image": "nano-banana-2.1",
     "video": "kling-v3",
     "music": "elevenlabs-music",
     "transcription": "scribe-v3"
@@ -226,6 +226,32 @@
         }
       }
     },
+    "nano-banana-2.1": {
+      "display_name": "Google Nano Banana 2.1",
+      "family": "image",
+      "tasks": ["text-to-image", "image-to-image"],
+      "doc": "references/models/nano-banana-2.1.md",
+      "canonical_constraints": {
+        "aspect_ratio": ["1:1", "2:3", "3:2", "3:4", "4:3", "4:5", "5:4", "9:16", "16:9", "21:9", "1:4", "4:1", "1:8", "8:1"],
+        "resolutions": ["1K", "2K", "4K"]
+      },
+      "providers": {
+        "gemini-direct": {
+          "slug": "gemini-nano-banana-2.1",
+          "capabilities": ["text_to_image", "image_editing", "reference_images", "multilingual"],
+          "pricing": {"mode": "by_resolution", "rates": {"1K": 0.0336, "2K": 0.0504, "4K": 0.113}, "currency": "USD"},
+          "availability": "GA",
+          "notes": "Primary backend; no free tier. Verified live 2026-12-07"
+        },
+        "replicate": {
+          "slug": "google/nano-banana-2.1",
+          "capabilities": ["text_to_image", "image_editing"],
+          "pricing": {"mode": "by_resolution", "rates": {"1K": 0.0336, "2K": 0.0504, "4K": 0.1134}, "currency": "USD"},
+          "availability": "GA",
+          "notes": "Fallback path when Gemini direct or MCP unavailable"
+        }
+      }
+    },
     "nano-banana-2": {
       "display_name": "Google Nano Banana 2 (Gemini 3.1 Flash Image)",
       "family": "image",
@@ -237,18 +263,18 @@
       },
       "providers": {
         "gemini-direct": {
-          "slug": "gemini-3.1-flash-image-preview",
+          "slug": "gemini-3.1-flash-image",
           "capabilities": ["text_to_image", "image_editing", "reference_images", "multilingual"],
-          "pricing": {"mode": "by_resolution", "rates": {"512": 0.0005, "1K": 0.002, "2K": 0.008, "4K": 0.032}, "currency": "USD"},
+          "pricing": {"mode": "by_resolution", "rates": {"512": 0.045, "1K": 0.067, "2K": 0.101, "4K": 0.151}, "currency": "USD"},
           "availability": "GA",
-          "notes": "Primary backend; uses API key from providers.gemini.api_key"
+          "notes": "GA id; the -preview id was shut down 2026-06-25. Only model with 512"
         },
         "replicate": {
           "slug": "google/nano-banana-2",
           "capabilities": ["text_to_image", "image_editing"],
-          "pricing": {"mode": "by_resolution", "rates": {"1K": 0.003}, "currency": "USD"},
+          "pricing": {"mode": "by_resolution", "rates": {"1K": 0.067, "2K": 0.101, "4K": 0.151}, "currency": "USD"},
           "availability": "GA",
-          "notes": "Fallback path when Gemini direct or MCP unavailable"
+          "notes": "No 512 on Replicate"
         }
       }
     },

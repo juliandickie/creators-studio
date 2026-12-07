@@ -1,66 +1,82 @@
 # Gemini Image Generation Models
 
-> Last updated: 2026-03-19
-> Aligned with Google's March 2026 API state
+> Last updated: 2026-12-07
+> Checked against Google's models page (https://ai.google.dev/gemini-api/docs/models)
+> and deprecations page (https://ai.google.dev/gemini-api/docs/deprecations) on 2026-12-07.
 
 ## Available Models
 
-### gemini-3.1-flash-image-preview -- Nano Banana 2 (DEFAULT)
+### gemini-nano-banana-2.1 - Nano Banana 2.1 (DEFAULT)
 | Property | Value |
 |----------|-------|
-| **Model ID** | `gemini-3.1-flash-image-preview` |
-| **Tier** | Nano Banana 2 (Flash) |
-| **Status** | Preview -- **Active, recommended default** |
-| **Speed** | Fast -- optimized for high-volume use |
-| **Aspect Ratios** | All 14 ratios including extreme: 1:4, 4:1, 1:8, 8:1 (see table below) |
-| **Max Resolution** | Up to 4096×4096 (4K tier) |
-| **Input Tokens** | 131,072 |
-| **Features** | Google Search grounding (web + image), thinking levels, image-only output, extreme aspect ratios, HEIC/HEIF input support |
-| **Rate Limits (Free)** | ~5-15 RPM / ~20-500 RPD (per project, resets midnight Pacific. Cut ~92% Dec 2025) |
-| **Output Tokens** | Up to ~2,520 output tokens per image |
-| **Best For** | All standard production generation and editing -- most use cases |
-
-### gemini-2.5-flash-image -- Nano Banana (Original)
-| Property | Value |
-|----------|-------|
-| **Model ID** | `gemini-2.5-flash-image` |
-| **Tier** | Nano Banana (Flash, original generation) |
-| **Status** | GA -- **Active** |
+| **Model ID** | `gemini-nano-banana-2.1` |
+| **Tier** | Nano Banana 2.1 (Flash) |
+| **Status** | GA, released 2026-10-06, no shutdown date. **Default in every script.** |
 | **Speed** | Fast |
-| **Aspect Ratios** | 1:1, 16:9, 9:16, 4:3, 3:4, 2:3, 3:2, 4:5, 5:4, 21:9 (10 ratios) |
-| **Max Resolution** | Up to 1024×1024 (1K tier) |
-| **Input Tokens** | 32,768 |
-| **Rate Limits (Free)** | ~5-15 RPM / ~20-500 RPD |
-| **Best For** | Free-tier users, budget-conscious high-volume workflows, 1K-resolution use cases |
-| **Cost** | ~$0.039/image at 1K |
+| **Aspect Ratios** | All 14 ratios, including 1:4, 4:1, 1:8, 8:1 |
+| **Resolutions** | `1K`, `2K`, `4K`. **No `512`** (the API returns HTTP 400 "Image size 512 is not supported for this model") |
+| **Input Tokens** | 131,072 |
+| **Reference Images** | Up to 14 (character resemblance for up to 4 characters, fidelity for up to 10 objects) |
+| **Features** | Google Web and Image Search grounding, thinking levels `minimal`, `medium` (default), `high` |
+| **Free Tier** | None. Paid tier only |
+| **Cost** | $0.0336 (1K), $0.0504 (2K), $0.113 (4K) per image |
+| **Best For** | All standard generation and editing |
 
-## ⛔ DEPRECATED -- Nano Banana Pro (gemini-3-pro-image-preview)
+Verified live on 2026-12-07 through `generate.py` (2K, 4:3, returned 2400x1792 with correctly spelled product text).
 
-<!-- REMOVED 2026-03-19: gemini-3-pro-image-preview shut down by Google March 9, 2026 -->
+### gemini-3.1-flash-image - Nano Banana 2
+| Property | Value |
+|----------|-------|
+| **Model ID** | `gemini-3.1-flash-image` (the GA id of the old `-preview`) |
+| **Status** | GA, no shutdown date. Google recommends 2.1 for new work |
+| **Resolutions** | `512`, `1K`, `2K`, `4K`. The only current model with `512` |
+| **Thinking Levels** | `minimal` (default), `high` |
+| **Free Tier** | None |
+| **Cost** | $0.045 (512), $0.067 (1K), $0.101 (2K), $0.151 (4K) per image |
+| **Best For** | Nothing by default. It costs about twice as much as 2.1, and even its 512 tier costs more than 2.1 at 1K |
 
-**Shut down by Google on March 9, 2026.** API calls to this model ID will fail
-with a hard error. Do not use. The replacement is Nano Banana 2
-(`gemini-3.1-flash-image-preview`).
+### gemini-3.1-flash-lite-image - Nano Banana 2 Lite (budget and speed)
+| Property | Value |
+|----------|-------|
+| **Model ID** | `gemini-3.1-flash-lite-image` |
+| **Status** | GA, released 2026-06-30, no shutdown date. Google's replacement for `gemini-2.5-flash-image` |
+| **Speed** | Fastest. Google targets under 2 seconds end to end |
+| **Resolutions** | `1K` only. 2K and 4K are unsupported |
+| **Input Tokens** | 65,536 |
+| **Features** | Thinking levels `minimal` (default), `high`. **No search grounding** |
+| **Limits** | Not tuned for multiple reference images or multi-turn sequential editing |
+| **Cost** | $0.0336 per 1K image (same per-image price as 2.1 at 1K; cheaper input tokens) |
+| **Best For** | High-volume 1K drafts where speed matters more than quality |
 
-**Was:** Nano Banana Pro tier -- professional asset production, 4K output, 14 reference images, 94% text accuracy.
+### gemini-2.5-flash-image - Nano Banana (original), RETIRING
+Shuts down 2027-03-15. Google's replacement is `gemini-3.1-flash-lite-image`. Still callable until then, but no script pins it any more. 1K only, 10 aspect ratios (no 1:4, 4:1, 1:8, 8:1).
 
-**Migration:** Replace all references to `gemini-3-pro-image-preview` with `gemini-3.1-flash-image-preview`.
+### gemini-3-pro-image - Nano Banana Pro
+GA since 2026-05-28, no shutdown date. Not wired into this plugin and not tested here. Pass `--model gemini-3-pro-image` to try it; cost tracking falls back to Nano Banana 2.1 pricing for it.
 
-## Deprecated Models (DO NOT USE)
+## Shut Down - DO NOT USE
 
-### gemini-2.0-flash-exp
-- **Status:** Deprecated, replaced by gemini-2.5-flash-image
+| Model | Shut down | Replacement |
+|-------|-----------|-------------|
+| `gemini-3.1-flash-image-preview` | 2026-06-25 | `gemini-nano-banana-2.1` |
+| `gemini-3-pro-image-preview` | 2026-06-25 | `gemini-3-pro-image` |
+| `gemini-2.5-flash-image-preview` | 2026-01-15 | `gemini-nano-banana-2.1` |
+| `gemini-2.0-flash-preview-image-generation` | 2025-11-14 | `gemini-nano-banana-2.1` |
+
+**Note:** A live call to `gemini-3.1-flash-image-preview` on 2026-12-07 still returned an image, so Google has not yet turned the endpoint off. It can stop at any time. An earlier version of this file said `gemini-3-pro-image-preview` shut down on 2026-03-09; that date belongs to the text model `gemini-3-pro-preview`.
+
+**MCP server:** since v4.11.0 the plugin ships its own image server (`scripts/mcp_server.py`), which uses `gemini-nano-banana-2.1` by default and accepts any model id. It replaced `@ycse/nanobanana-mcp` 1.1.1, which can only call the two shut-down preview ids. See `mcp-tools.md`.
 
 ## Domain-to-Model Routing
 
 | Domain Mode | Recommended Model | Reason |
 |---|---|---|
-| Cinema, Landscape, Abstract | Nano Banana 2 | Thinking mode improves complex compositions |
-| Product, Portrait | Nano Banana 2 | 2K/4K resolution for fidelity |
-| UI, Infographic | Nano Banana 2 | Search grounding for factual diagrams |
-| Logo | Nano Banana 2 | Text rendering improvements in 3.1 |
-| Editorial | Nano Banana 2 | Default |
-| Free tier / budget | Nano Banana (original) | $0.039/image, still excellent |
+| Cinema, Landscape, Abstract | Nano Banana 2.1 | Thinking mode improves complex compositions |
+| Product, Portrait | Nano Banana 2.1 | 2K/4K resolution for fidelity |
+| UI, Infographic | Nano Banana 2.1 | Search grounding for factual diagrams, improved infographic layout |
+| Logo | Nano Banana 2.1 | Improved text rendering |
+| Editorial | Nano Banana 2.1 | Default |
+| High-volume 1K drafts | Nano Banana 2 Lite | Fastest; same per-image price as 2.1 at 1K |
 
 ## Resolution Defaults by Domain
 
@@ -69,71 +85,68 @@ with a hard error. Do not use. The replacement is Nano Banana 2
 | Portrait, Product, Logo | `2K` | Fine detail and text fidelity |
 | Cinema, Landscape | `2K` + widescreen ratio | Atmospheric depth at larger canvas |
 | UI, Infographic | `1K` | Structured output doesn't benefit from 4K |
-| Quick draft / preview | `512` (Nano Banana 2 only) | Rapid iteration |
+| Quick draft / preview | `1K` | Cheapest tier on 2.1 ($0.0336). `512` is no longer worth it |
 | Print / high fidelity | `4K` | Maximum resolution for physical output |
 
 ## Aspect Ratios
 
-All 14 supported ratios. Availability varies by model:
+All 14 ratios work on Nano Banana 2.1, Nano Banana 2 and Nano Banana 2 Lite. `gemini-2.5-flash-image` supports only the first 10.
 
-| Ratio | Orientation | Use Cases | NB2 (3.1 Flash) | NB (2.5 Flash) |
-|-------|-------------|-----------|:----------------:|:--------------:|
-| `1:1` | Square | Social posts, avatars, thumbnails | ✅ | ✅ |
-| `16:9` | Landscape | Blog headers, YouTube thumbnails, presentations | ✅ | ✅ |
-| `9:16` | Portrait | Stories, Reels, TikTok, mobile | ✅ | ✅ |
-| `4:3` | Landscape | Product shots, classic display | ✅ | ✅ |
-| `3:4` | Portrait | Book covers, portrait framing | ✅ | ✅ |
-| `2:3` | Portrait | Pinterest pins, posters | ✅ | ✅ |
-| `3:2` | Landscape | DSLR standard, photo prints | ✅ | ✅ |
-| `4:5` | Portrait | Instagram portrait, social | ✅ | ✅ |
-| `5:4` | Landscape | Large format photography | ✅ | ✅ |
-| `21:9` | Ultra-wide | Cinematic, film-grade, ultra-wide monitors | ✅ | ✅ |
-| `1:4` | Tall strip | Vertical banners, side panels | ✅ | ❌ |
-| `4:1` | Wide strip | Website banners, headers | ✅ | ❌ |
-| `1:8` | Extreme tall | Narrow vertical strips | ✅ | ❌ |
-| `8:1` | Extreme wide | Ultra-wide banners | ✅ | ❌ |
+| Ratio | Orientation | Use Cases |
+|-------|-------------|-----------|
+| `1:1` | Square | Social posts, avatars, thumbnails |
+| `16:9` | Landscape | Blog headers, YouTube thumbnails, presentations |
+| `9:16` | Portrait | Stories, Reels, TikTok, mobile |
+| `4:3` | Landscape | Product shots, classic display |
+| `3:4` | Portrait | Book covers, portrait framing |
+| `2:3` | Portrait | Pinterest pins, posters |
+| `3:2` | Landscape | DSLR standard, photo prints |
+| `4:5` | Portrait | Instagram portrait, social |
+| `5:4` | Landscape | Large format photography |
+| `21:9` | Ultra-wide | Cinematic, film-grade, ultra-wide monitors |
+| `1:4` | Tall strip | Vertical banners, side panels |
+| `4:1` | Wide strip | Website banners, headers |
+| `1:8` | Extreme tall | Narrow vertical strips |
+| `8:1` | Extreme wide | Ultra-wide banners |
 
-> **Note:** `1:4` and `1:8` are community-reported but NOT listed in Google's official
-> documentation (March 2026). Use `4:1` and `8:1` (which are officially documented)
-> for wide strips. The tall variants may work in practice but are not guaranteed.
+Google's image-generation guide documents all four strip ratios for Nano Banana 2.1, and says 2.1 fixed the tiling artifacts on them at 2K and 4K.
 
 ## Resolution Tiers
 
-Control output resolution with the `imageSize` parameter. Note the **UPPERCASE** requirement -- lowercase values are silently rejected.
+Control output resolution with the `imageSize` parameter. Note the **UPPERCASE** requirement. Google rejects lowercase values such as `1k`.
 
-| `imageSize` Value | Pixel Range | Model Availability | Use Case |
-|-------------------|-------------|-------------------|----------|
-| `512` | Up to 512×512 | Nano Banana 2 only | Drafts, quick iteration, low bandwidth |
-| `1K` | Up to 1024×1024 | All models | Standard web use, social media |
-| `2K` | Up to 2048×2048 | Nano Banana 2 only | Quality assets, detailed work |
-| `4K` | Up to 4096×4096 | Nano Banana 2 only | Print production, hero images, final assets |
+| `imageSize` Value | Model Availability | Use Case |
+|-------------------|-------------------|----------|
+| `512` | Nano Banana 2 (`gemini-3.1-flash-image`) only | Rarely worth it; costs more than 2.1 at 1K |
+| `1K` | All models | Standard web use, social media, drafts |
+| `2K` | Nano Banana 2.1, Nano Banana 2 | Quality assets, detailed work |
+| `4K` | Nano Banana 2.1, Nano Banana 2 | Print production, hero images, final assets |
 
 **Notes:**
-- Actual pixel dimensions depend on aspect ratio (e.g., 4K at 16:9 = 4096×2304)
+- Actual pixel dimensions depend on aspect ratio (for example, 4K at 16:9 = 5504x3072)
 - Higher resolutions consume more tokens and cost more
-- The API default is `1K` if `imageSize` is omitted. The banana skill defaults to `2K` -- always pass `imageSize` explicitly
-- `imageSize` value MUST be uppercase -- `"2k"` will be silently ignored
+- The API default is `1K` if `imageSize` is omitted. The plugin defaults to `2K`, so always pass `imageSize` explicitly
 
 ### Resolution by Aspect Ratio (Pixel Dimensions)
 
-Exact output dimensions for each aspect ratio at each resolution tier:
+Nano Banana 2.1 output dimensions, from Google's image-generation guide (checked 2026-12-07):
 
-| Ratio | 512 | 1K | 2K | 4K |
-|-------|-----|----|----|-----|
-| 1:1 | 512×512 | 1024×1024 | 2048×2048 | 4096×4096 |
-| 16:9 | - | 1376×768 | 2752×1536 | 5504×3072 |
-| 9:16 | - | 768×1376 | 1536×2752 | 3072×5504 |
-| 4:3 | - | 1152×864 | 2304×1728 | 4608×3456 |
-| 3:4 | - | 864×1152 | 1728×2304 | 3456×4608 |
-| 3:2 | - | 1152×768 | 2304×1536 | 4608×3072 |
-| 2:3 | - | 768×1152 | 1536×2304 | 3072×4608 |
-| 4:5 | - | 928×1152 | 1856×2304 | 3712×4608 |
-| 5:4 | - | 1152×928 | 2304×1856 | 4608×3712 |
-| 21:9 | - | 1536×656 | 3072×1312 | 6144×2624 |
-| 4:1 | - | 2048×512 | 4096×1024 | - |
-| 8:1 | - | 2048×256 | 4096×512 | - |
-
-" - " = not available at that resolution tier or ratio.
+| Ratio | 1K | 2K | 4K |
+|-------|----|----|----|
+| 1:1 | 1024x1024 | 2048x2048 | 4096x4096 |
+| 1:4 | 512x2048 | 1024x4096 | 2048x8192 |
+| 1:8 | 384x3072 | 768x6144 | 1536x12288 |
+| 2:3 | 848x1264 | 1696x2528 | 3392x5056 |
+| 3:2 | 1264x848 | 2528x1696 | 5056x3392 |
+| 3:4 | 896x1200 | 1792x2400 | 3584x4800 |
+| 4:1 | 2048x512 | 4096x1024 | 8192x2048 |
+| 4:3 | 1200x896 | 2400x1792 | 4800x3584 |
+| 4:5 | 928x1152 | 1856x2304 | 3712x4608 |
+| 5:4 | 1152x928 | 2304x1856 | 4608x3712 |
+| 8:1 | 3072x384 | 6144x768 | 12288x1536 |
+| 9:16 | 768x1376 | 1536x2752 | 3072x5504 |
+| 16:9 | 1376x768 | 2752x1536 | 5504x3072 |
+| 21:9 | 1584x672 | 3168x1344 | 6336x2688 |
 
 ## Input Limits
 
@@ -191,7 +204,7 @@ Control how much the model "thinks" before generating. Higher levels improve com
   }
 }
 ```
-Levels: `minimal`, `low`, `medium`, `high`
+Levels: Nano Banana 2.1 accepts `minimal`, `medium` (default), `high`. Nano Banana 2 and 2 Lite accept `minimal` (default), `high`.
 
 ### Thinking Visibility
 
@@ -218,7 +231,7 @@ When enabled, the response includes interim "thought" parts:
 - Any prompt requiring logical reasoning about layout
 
 ### Google Search Grounding
-Ground generation in real-world visual references. Supports web and image search (Nano Banana 2):
+Ground generation in real-world visual references. Supports web and image search on Nano Banana 2.1 and 2 (not on 2 Lite):
 ```json
 {
   "tools": [{"googleSearch": {}}]
@@ -239,30 +252,33 @@ Useful for character consistency, style transfer, and brand-aligned generation.
 
 | Tier | RPM | RPD | Notes |
 |------|-----|-----|-------|
-| Free | ~5-15 | ~20-500 | Per project, resets midnight Pacific. Cut ~92% Dec 2025. |
+| Free | - | - | Not available for Nano Banana 2.1, 2 or 2 Lite (checked 2026-12-07) |
 | Tier 1 (billing enabled) | 150-300 | 1,500-10,000 | Production workloads |
 | Tier 2 ($250+ spend) | 1,000+ | Unlimited | High-volume |
 | Enterprise | Custom | Custom | Contact Google |
 
 ## Pricing
 
+Per-image prices from Google's model pages and Replicate's model pages, checked 2026-12-07.
+
 | Model | Resolution | Cost per Image | Notes |
 |-------|-----------|---------------|-------|
-| NB2 (3.1 Flash) | 1K | ~$0.067 | Standard |
-| NB2 (3.1 Flash) | 2K | ~$0.134 | 2x standard |
-| NB2 (3.1 Flash) | 4K | ~$0.268 | 4x standard |
-| NB (2.5 Flash) | 1K | ~$0.039 | Previous gen, budget option |
+| Nano Banana 2.1 | 1K | $0.0336 | Default model |
+| Nano Banana 2.1 | 2K | $0.0504 | Default resolution |
+| Nano Banana 2.1 | 4K | $0.113 | |
+| Nano Banana 2 (`gemini-3.1-flash-image`) | 512 / 1K / 2K / 4K | $0.045 / $0.067 / $0.101 / $0.151 | About twice the 2.1 price |
+| Nano Banana 2 Lite | 1K | $0.0336 | 1K only |
 | Batch API | Any | 50% discount | Asynchronous, higher latency |
-| Replicate (`google/nano-banana-2`) | Any | ~$0.05 est. | Alternative backend, simpler auth |
+| Replicate (`google/nano-banana-2.1`) | 1K / 2K / 4K | $0.0336 / $0.0504 / $0.1134 | Fallback backend, simpler auth |
 
-Pricing is approximate and based on up to ~2,520 output tokens per image.
+None of the current image models has a free tier on the Gemini API.
 
 ## Image Output Specs
 
 | Property | Value |
 |----------|-------|
-| **Format** | PNG |
-| **Max Resolution** | Up to 4096×4096 (4K tier, Nano Banana 2) |
+| **Format** | JPEG bytes as returned on 2026-12-07 (`generate.py` still saves them with a `.png` name) |
+| **Max Resolution** | 4K tier (4096x4096 at 1:1, 5504x3072 at 16:9) on Nano Banana 2.1 and 2 |
 | **Color Space** | sRGB |
 | **Text Rendering** | Supported -- excellent under 25 characters |
 | **Style Control** | Via prompt engineering |

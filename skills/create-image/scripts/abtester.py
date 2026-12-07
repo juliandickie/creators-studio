@@ -31,11 +31,12 @@ from scripts.paths import (  # noqa: E402
     presets_dir as _csd_presets,
     config_path as _csd_config,
 )
+from cost_tracker import PRICING  # noqa: E402  (sibling script, single price table)
+from generate import image_ext  # noqa: E402  (sibling script)
 
-DEFAULT_MODEL = "gemini-3.1-flash-image-preview"
+DEFAULT_MODEL = "gemini-nano-banana-2.1"
 DEFAULT_RESOLUTION = "2K"
 DEFAULT_RATIO = "1:1"
-COST_PER_IMAGE = 0.078
 API_BASE = "https://generativelanguage.googleapis.com/v1beta/models"
 OUTPUT_DIR = Path.home() / "Documents" / "creators_generated"
 PREFS_PATH = _csd_ab_prefs()
@@ -85,8 +86,7 @@ def _generate_image(prompt, model, ratio, resolution, api_key):
         "contents": [{"parts": [{"text": prompt}]}],
         "generationConfig": {
             "responseModalities": ["IMAGE"],
-            "imageSizeOptions": {"imageSize": resolution},
-            "aspectRatio": ratio,
+            "imageConfig": {"aspectRatio": ratio, "imageSize": resolution},
         },
     }
     data = json.dumps(body).encode("utf-8")
@@ -189,21 +189,21 @@ def cmd_generate(args):
         prompt = build_variation_prompt(args.idea, style_name, preset_data)
         print(json.dumps({"status": "generating", "style": style_name}), file=sys.stderr)
         image_data = _generate_image(prompt, DEFAULT_MODEL, args.ratio, args.resolution, api_key)
-        image_path = test_dir / f"{style_name}.png"
+        image_path = test_dir / f"{style_name}{image_ext(image_data)}"
         with open(image_path, "wb") as f:
             f.write(image_data)
         variations.append({
             "style": style_name,
             "prompt": prompt,
             "image_path": str(image_path),
-            "cost": COST_PER_IMAGE,
+            "cost": PRICING[DEFAULT_MODEL][args.resolution],
         })
 
     result = {
         "test_id": test_id,
         "idea": args.idea,
         "variations": variations,
-        "total_cost": round(COST_PER_IMAGE * len(variations), 3),
+        "total_cost": round(sum(v["cost"] for v in variations), 3),
         "output_dir": str(test_dir),
     }
 

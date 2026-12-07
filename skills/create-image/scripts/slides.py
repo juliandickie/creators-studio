@@ -36,16 +36,14 @@ import urllib.request
 from datetime import datetime
 from pathlib import Path
 
-DEFAULT_MODEL = "gemini-3.1-flash-image-preview"
+DEFAULT_MODEL = "gemini-nano-banana-2.1"
 DEFAULT_RESOLUTION = "4K"
 DEFAULT_RATIO = "16:9"
 OUTPUT_DIR = Path.home() / "Documents" / "creators_generated"
 API_BASE = "https://generativelanguage.googleapis.com/v1beta/models"
 
-# Pricing for estimates
-PRICING = {
-    "gemini-3.1-flash-image-preview": {"512": 0.020, "1K": 0.039, "2K": 0.078, "4K": 0.156},
-}
+from cost_tracker import _lookup_cost  # noqa: E402  (sibling script, single price table)
+from generate import image_ext  # noqa: E402  (sibling script)
 
 
 def _load_api_key(cli_key=None):
@@ -203,7 +201,7 @@ def cmd_generate(args):
     print(f"  Resolution: {resolution}")
     print(f"  Ratio: {ratio}")
     print(f"  Output: {output_dir}")
-    print(f"  Estimated cost: ${len(slides) * PRICING.get(model, PRICING[DEFAULT_MODEL]).get(resolution, 0.078):.2f}")
+    print(f"  Estimated cost: ${len(slides) * _lookup_cost(model, resolution):.2f}")
     print()
 
     results = []
@@ -213,8 +211,7 @@ def cmd_generate(args):
         # Clean name for filename
         safe_name = re.sub(r'[^\w\s-]', '', slide_name).strip().lower()
         safe_name = re.sub(r'[\s]+', '-', safe_name)
-        filename = f"slide-{slide_num}-{safe_name}{mode_suffix}.png"
-        filepath = output_dir / filename
+        stem = f"slide-{slide_num}-{safe_name}{mode_suffix}"
 
         print(f"  [{i+1}/{len(slides)}] Slide {slide_num}: {slide_name}...", end=" ", flush=True)
 
@@ -227,6 +224,8 @@ def cmd_generate(args):
         )
 
         if image_data:
+            filename = stem + image_ext(image_data)
+            filepath = output_dir / filename
             with open(filepath, "wb") as f:
                 f.write(image_data)
             print(f"OK → {filename}")
@@ -242,7 +241,7 @@ def cmd_generate(args):
     # Summary
     succeeded = sum(1 for r in results if r["success"])
     failed = len(results) - succeeded
-    total_cost = succeeded * PRICING.get(model, PRICING[DEFAULT_MODEL]).get(resolution, 0.078)
+    total_cost = succeeded * _lookup_cost(model, resolution)
 
     print()
     print(f"Done! {succeeded}/{len(slides)} slides generated.")
@@ -279,7 +278,7 @@ def cmd_estimate(args):
 
     model = args.model or DEFAULT_MODEL
     resolution = args.resolution or DEFAULT_RESOLUTION
-    cost_per = PRICING.get(model, PRICING[DEFAULT_MODEL]).get(resolution, 0.078)
+    cost_per = _lookup_cost(model, resolution)
     total = round(cost_per * len(slides), 3)
 
     print(f"Slides found: {len(slides)}")

@@ -44,11 +44,11 @@ After Step 11 (Return Results), also call history.py to log the generation:
 python3 ${CLAUDE_SKILL_DIR}/scripts/history.py log \
     --prompt "the crafted prompt" \
     --image-path /path/to/image.png \
-    --model gemini-3.1-flash-image-preview \
+    --model gemini-nano-banana-2.1 \
     --ratio 16:9 \
     --resolution 2K \
     --domain Product \
-    --cost 0.078 \
+    --cost 0.0504 \
     --session-id SESSION_ID
 ```
 
@@ -62,6 +62,6 @@ The markdown export creates a visual gallery that Claude can render inline:
 ## Image 1: coffee shop hero
 ![Image 1](/path/to/image.png)
 - **Prompt:** A ceramic pour-over coffee vessel...
-- **Settings:** gemini-3.1-flash-image-preview | 16:9 | 2K
-- **Cost:** $0.078
+- **Settings:** gemini-nano-banana-2.1 | 16:9 | 2K
+- **Cost:** $0.0504
 ```

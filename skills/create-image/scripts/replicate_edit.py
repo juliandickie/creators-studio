@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Creators Studio -- Replicate API Fallback: Image Editing
 
-Edit images via Replicate API using google/nano-banana-2.
+Edit images via Replicate API using google/nano-banana-2.1.
 Uses only Python stdlib (no pip dependencies).
 
 Usage:
@@ -20,12 +20,12 @@ import urllib.request
 from datetime import datetime
 from pathlib import Path
 
-MODEL = "google/nano-banana-2"
+MODEL = "google/nano-banana-2.1"
 OUTPUT_DIR = Path.home() / "Documents" / "creators_generated"
 API_BASE = "https://api.replicate.com/v1/models"
 POLL_TIMEOUT = 300  # seconds
 
-VALID_RESOLUTIONS = {"512", "1K", "2K", "4K"}
+VALID_RESOLUTIONS = {"1K", "2K", "4K"}  # nano-banana-2.1 on Replicate has no 512
 VALID_OUTPUT_FORMATS = {"jpg", "png"}
 
 # v3.8.1: User-Agent for Replicate API. See replicate_generate.py for the
@@ -204,7 +204,7 @@ def edit_image(image_path, prompt, aspect_ratio, resolution, output_format, api_
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Edit images via Replicate API (google/nano-banana-2)")
+    parser = argparse.ArgumentParser(description="Edit images via Replicate API (google/nano-banana-2.1)")
     parser.add_argument("--image", required=True, help="Path to input image")
     parser.add_argument("--prompt", required=True, help="Edit instruction")
     parser.add_argument("--aspect-ratio", default="match_input_image", help="Aspect ratio (default: match_input_image)")
