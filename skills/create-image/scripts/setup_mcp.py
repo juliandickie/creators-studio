@@ -3,8 +3,8 @@
 Setup script for Creators Studio image generation in Claude Code.
 
 Saves the user's Google AI API key to ~/.creators-studio/config.json, where
-the plugin's own image MCP server (mcp_server.py, registered by the plugin's
-.mcp.json since v4.11.0) and the fallback scripts read it. Also manages the
+the plugin's own image MCP server (mcp_server.py, registered in the plugin's
+plugin.json since v4.11.1) and the fallback scripts read it. Also manages the
 Replicate backend config.
 
 Usage:

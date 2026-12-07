@@ -7,7 +7,7 @@
 
 - **Repo:** https://github.com/juliandickie/creators-studio
 - **Origin:** https://github.com/AgriciDaniel/banana-claude (forked at v1.4.1, detached at v2.1.0)
-- **Current version:** 4.11.0
+- **Current version:** 4.11.1
 - **Local path:** `/Users/juliandickie/code/creators-studio-project/creators-studio/`
 - **Plugin layout:** `.claude-plugin/` + `skills/create-image/` (image) + `skills/create-video/` (video) + `skills/create-transcript/` (speech-to-text) + `agents/`
 
@@ -987,6 +987,10 @@ VEO Lite is now ~4× **cheaper** than Kling at comparable settings. Doesn't chan
 **Spend, part 2:** about ten 1K Gemini images (about $0.35) and a few text calls.
 
 **Not done here:** the user's own `~/.claude.json` still registers `nanobanana-mcp` (needs their go to remove). Nano Banana 2.1 model cards are not pinned in `../dev-docs/`. `abtester.py`, `slides.py`, `social.py` and `brandbook.py` still carry their own request loops rather than `post_gemini()`.
+
+### Session 32, part 3 (2026-12-07) - v4.11.1 MCP config moved into plugin.json
+
+**Found while verifying the installed 4.11.0:** `claude mcp list` inside the repo showed a project server `image` with `Missing environment variables: CLAUDE_PLUGIN_ROOT`, because Claude Code reads a root `.mcp.json` as project config too (worktrees under the main checkout inherit it). Moved the server into `plugin.json` `mcpServers` (the validator lists it there), removed the root file, pointed `validate_setup.py` at `plugin.json`, and added a regression test. The installed plugin (`creators-studio@outfit`) was already updated to 4.11.0 and the user had removed `nanobanana-mcp`.
 
 ## Expansion Roadmap
 

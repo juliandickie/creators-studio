@@ -32,6 +32,19 @@ class TestProtocolOverStdio(unittest.TestCase):
         self.assertEqual(replies[3]["error"]["code"], -32700)
 
 
+class TestRegistration(unittest.TestCase):
+    """v4.11.1: the server lives in plugin.json, never in a root .mcp.json, which
+    Claude Code would also read as project config without CLAUDE_PLUGIN_ROOT."""
+
+    def test_plugin_json_registers_an_existing_script_and_no_root_mcp_json(self):
+        root = SCRIPTS.parents[2]
+        root_mcp = root / ".mcp.json"  # a developer's own file is fine; ours must not be in it
+        self.assertFalse(root_mcp.exists() and "create-image/scripts/mcp_server.py" in root_mcp.read_text())
+        server = json.loads((root / ".claude-plugin" / "plugin.json").read_text())["mcpServers"]["image"]
+        script = Path(server["args"][0].replace("${CLAUDE_PLUGIN_ROOT}", str(root)))
+        self.assertTrue(script.is_file(), script)
+
+
 class TestToolCall(unittest.TestCase):
     def _call(self, name, arguments):
         msg = {"jsonrpc": "2.0", "id": 7, "method": "tools/call", "params": {"name": name, "arguments": arguments}}

@@ -8,7 +8,10 @@ and the fallback chain share one request path and one default model.
 The model is a free string: a retired id comes back as Google's own error
 instead of being silently swapped for another model.
 
-Registered by the plugin's .mcp.json. Reads the Google key from
+Registered in .claude-plugin/plugin.json (mcpServers), not a root .mcp.json:
+Claude Code also reads a root .mcp.json as the project's own MCP config, so
+sessions opened inside the repo would start a copy without CLAUDE_PLUGIN_ROOT.
+Reads the Google key from
 GOOGLE_AI_API_KEY / GOOGLE_API_KEY or ~/.creators-studio/config.json.
 """
 

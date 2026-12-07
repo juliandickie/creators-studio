@@ -3,7 +3,7 @@
 Validate that the Creators Studio image setup is ready.
 
 Checks:
-1. The plugin's .mcp.json registers its own image MCP server (v4.11.0+)
+1. plugin.json registers the plugin's own image MCP server (v4.11.1+)
 2. A Google AI API key is reachable (env or config.json)
 3. Notes a legacy @ycse/nanobanana-mcp registration, without failing
 4. Output directory exists or can be created
@@ -77,12 +77,12 @@ def main() -> int:
     print("=" * 40)
     results = []
 
-    # 1. The plugin's own image MCP server is registered (v4.11.0+)
-    mcp_json = Path(_plugin_root) / ".mcp.json"
+    # 1. The plugin's own image MCP server is registered (v4.11.1+: in plugin.json)
+    manifest = Path(_plugin_root) / ".claude-plugin" / "plugin.json"
     results.append(check(
-        "Image MCP server registered in the plugin's .mcp.json",
-        mcp_json.exists() and "mcp_server.py" in mcp_json.read_text(),
-        str(mcp_json),
+        "Image MCP server registered in plugin.json",
+        manifest.exists() and "mcp_server.py" in manifest.read_text(),
+        str(manifest),
     ))
 
     # 2. Google API key reachable by the server and the fallback scripts
