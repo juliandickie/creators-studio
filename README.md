@@ -495,7 +495,7 @@ creators-studio/                       # Claude Code Plugin
 <details open>
 <summary><b>🎙️ v4.10.0 (current) - Eleven v4 narration and Scribe v3 transcripts · 2026-12-07</b></summary>
 
-Narration and transcripts now run on ElevenLabs' newest voice and speech-to-text models, at the same price. Designed voices sound closer to their source, transcripts come back with fewer errors, and the previous models are still one flag away.
+Narration and transcripts now run on ElevenLabs' newest voice and speech-to-text models, at the same price. That means ElevenLabs' most expressive voice model and transcripts with fewer errors, with the previous models still one flag away.
 
 </details>
 

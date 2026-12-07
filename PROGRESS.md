@@ -952,7 +952,7 @@ VEO Lite is now ~4× **cheaper** than Kling at comparable settings. Doesn't chan
 
 1. Checked `/v1/models` on the live account: `eleven_v4` has `can_do_text_to_speech`, so it works on the TTS endpoint the plugin calls. Read the Eleven v4 guide: only stability and similarity apply, voices can sound different, and cross-language output loses the source accent.
 2. Live v3 against v4 samples for two designed voices (33-word script with a tag and numbers). v4 accepted the existing voice settings. One voice came out about 4 dB quieter on v4.
-3. Measured v4 WPM for all four saved voices without saving it. Every value moved by under 5% from the stored v3 figure. Saving the v4 values waits on Julian's listen.
+3. After Julian listened and approved, re-measured and saved v4 WPM for all four saved voices with `voice-measure` (dated 2026-12-07). The three with a v3 figure moved by 6% or less (0%, -1.6%, +5.5%), and the fourth had no earlier figure. The config was backed up first to `~/.creators-studio/config.json.bak-2026-12-07-before-v4-wpm`.
 4. `scribe_v3` checked on the v4 samples: word for word with keyterms. Fixed `watch.find_cached`, which treated a cache with no `_model` as the current default.
 5. Non-ElevenLabs audit by a Sonnet subagent, spot-checked: `gemini-3.1-flash-image-preview` (the direct-API image default) was shut down by Google on 2026-06-25, replacement `gemini-nano-banana-2.1`. `gemini-2.5-flash-image` shuts down 2027-03-15. The agent's claim that `google/veo-3.1-lite` was gone from Replicate was wrong: the API lists it.
 

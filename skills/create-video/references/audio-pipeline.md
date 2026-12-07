@@ -309,7 +309,7 @@ ElevenLabs recommends v4 over v3 for almost every case, at the same $0.08 per 1,
 - **Voice settings:** v4 uses only stability and similarity. It accepts the plugin's `style` and `use_speaker_boost` without error and ignores them.
 - **Voice character:** v4 reproduces a voice more faithfully, so a voice can sound different from v3, including its loudness. In the 2026-12-07 test one designed narrator voice came out about 4 dB quieter on v4.
 - **Other languages:** a voice generating a language other than its own now speaks with a native accent instead of carrying its own accent over.
-- **Pacing:** in the 2026-12-07 test, measured WPM for four designed voices moved by under 5% on v4. Run `voice-measure --role <role>` after switching so line lengths use the v4 figure.
+- **Pacing:** in the 2026-12-07 test, three designed voices with a v3 figure moved by 6% or less on v4. Run `voice-measure --role <role>` after switching so line lengths use the v4 figure.
 - **Request size:** up to 10,000 characters per request, against 5,000 on v3.
 
 ### Audio tags
