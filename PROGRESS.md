@@ -992,6 +992,8 @@ VEO Lite is now ~4× **cheaper** than Kling at comparable settings. Doesn't chan
 
 **Found while verifying the installed 4.11.0:** `claude mcp list` inside the repo showed a project server `image` with `Missing environment variables: CLAUDE_PLUGIN_ROOT`, because Claude Code reads a root `.mcp.json` as project config too (worktrees under the main checkout inherit it). Moved the server into `plugin.json` `mcpServers` (the validator lists it there), removed the root file, pointed `validate_setup.py` at `plugin.json`, and added a regression test. The installed plugin (`creators-studio@outfit`) was already updated to 4.11.0 and the user had removed `nanobanana-mcp`.
 
+Landed as PR #27 (`5ab7174`), released v4.11.1, installed plugin updated to 4.11.1 and verified. **Handoff:** [docs/SESSION-HANDOFF-2026-12-07-nano-banana.md](docs/SESSION-HANDOFF-2026-12-07-nano-banana.md). **API findings:** [docs/dev-notes/2026-12-07-gemini-image-api-findings.md](docs/dev-notes/2026-12-07-gemini-image-api-findings.md).
+
 ## Expansion Roadmap
 
 See `ROADMAP.md` for the full prioritized feature roadmap.
