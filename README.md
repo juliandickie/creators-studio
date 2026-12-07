@@ -12,7 +12,7 @@
 Let an AI that's been trained on the best practices for every model write the prompts for you, instead of spending hours teaching yourself to prompt-engineer a moving target.
 
 [![Claude Code Skill](https://img.shields.io/badge/Claude%20Code-Skill-blue)](https://claude.ai/claude-code)
-[![Version](https://img.shields.io/badge/version-4.9.0-coral)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-4.10.0-coral)](CHANGELOG.md)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
 <details>
@@ -317,7 +317,7 @@ Claude acts as Creative Director for every call - selecting domain modes, constr
 
 | Command | Description |
 |---------|-------------|
-| `/create-transcript <file>` | **v4.3.0** Transcribe audio/video via ElevenLabs Scribe v2 with smart default formats |
+| `/create-transcript <file>` | **v4.3.0** Transcribe audio/video via ElevenLabs Scribe v3 with smart default formats |
 | `/create-transcript <file> --formats md,srt,vtt,json` | **v4.3.0** Choose outputs (`all` for every format; JSON cache always written) |
 | `/create-transcript <file> --keyterm-set dental` | **v4.4.0** Activate a named keyterm set (per-category vocab from config) on this video only |
 | `/create-transcript <file> --keyterms "Medit,iTero,iDD"` | **v4.3.0** Add ad-hoc bias terms for this run (one-offs, union on top of any set) |
@@ -454,11 +454,11 @@ creators-studio/                       # Claude Code Plugin
 ├── skills/create-transcript/          # v4.3.0 Transcript skill (speech-to-text)
 │   ├── SKILL.md                       # Transcript Creative Director orchestrator
 │   ├── scripts/
-│   │   ├── transcribe.py              # Scribe v2 CLI: prep, upload, cache, render, rename, cost, status
+│   │   ├── transcribe.py              # Scribe CLI: prep, upload, cache, render, rename, cost, status
 │   │   ├── formats.py                 # Pure renderers: JSON → md/srt/vtt/chapters/txt
 │   │   └── watch.py                   # v4.8.0 watch: yt-dlp download, scene/uniform frames, report
 │   └── references/
-│       ├── scribe-models.md           # Scribe v2 roster, endpoint, constraints, billing
+│       ├── scribe-models.md           # Scribe roster, endpoint, constraints, billing
 │       ├── transcript-formats.md      # The 5 formats, timecodes, turn vs cue grouping
 │       └── keyterms.md                # Keyterm prompting + recommended standing list
 ├── scripts/                           # v4.2.0+ shared provider abstraction (plugin-root)
@@ -493,7 +493,14 @@ creators-studio/                       # Claude Code Plugin
 ## Release History
 
 <details open>
-<summary><b>🔄 v4.9.0 (current) - Newest ElevenLabs music and sound-effect models · 2026-12-07</b></summary>
+<summary><b>🎙️ v4.10.0 (current) - Eleven v4 narration and Scribe v3 transcripts · 2026-12-07</b></summary>
+
+Narration and transcripts now run on ElevenLabs' newest voice and speech-to-text models, at the same price. That means ElevenLabs' most expressive voice model and transcripts with fewer errors, with the previous models still one flag away.
+
+</details>
+
+<details>
+<summary><b>🔄 v4.9.0 - Newest ElevenLabs music and sound-effect models · 2026-12-07</b></summary>
 
 Music beds and sound effects now use ElevenLabs' newest models, Music v2.5 and SFX v3, before the old ones stop working in early 2027. When ElevenLabs ships the next model, switching to it is a one-line config edit, not a plugin update.
 

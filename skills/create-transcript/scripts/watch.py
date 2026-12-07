@@ -409,7 +409,8 @@ def find_cached(out_dir: Path, source_name: str, model: str) -> Path | None:
         except (OSError, ValueError):
             continue
         if (isinstance(data, dict) and data.get("_source_name") == source_name
-                and data.get("_model", transcribe.DEFAULT_MODEL) == model):
+                # No _model means a pre-4.6.0 cache, and those were all scribe_v2.
+                and data.get("_model", "scribe_v2") == model):
             return p
     return None
 

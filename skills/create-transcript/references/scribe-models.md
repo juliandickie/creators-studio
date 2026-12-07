@@ -1,4 +1,4 @@
-# Scribe v2 - Speech-to-Text Model Reference
+# Scribe - Speech-to-Text Model Reference
 
 Authoritative source: `dev-docs/elevenlabs-llms-full.txt` (workspace root). Query
 with an Explore subagent or grep - do not Read the 10 MB file raw.
@@ -7,18 +7,24 @@ with an Explore subagent or grep - do not Read the 10 MB file raw.
 
 | Model | What it is | Use here |
 |---|---|---|
-| `scribe_v2` | State-of-the-art batch speech recognition, 90+ languages. Word-level timestamps, diarization (up to 32 speakers), audio-event tagging, keyterm prompting (up to 1000), entity detection. | **Default.** `--model scribe_v2`, or omit the flag. |
+| `scribe_v3` | ElevenLabs' most accurate batch model (2026). Same endpoint, fields, response shape and $0.20/hour price as `scribe_v2`, with about 27% fewer word errors per ElevenLabs. Adds optional `numbers_format` and `secondary_language_codes` (not sent by this skill). | **Default since v4.10.0.** `--model scribe_v3`, or omit the flag. |
+| `scribe_v2` | Previous default. Batch speech recognition, 90+ languages. Word-level timestamps, diarization (up to 32 speakers), audio-event tagging, keyterm prompting (up to 1000), entity detection. | **Opt-in via `--model scribe_v2`.** |
 | `scribe_v2_medical` | Clinical-speech sibling of `scribe_v2`, GA 2026-09-11. Same options, same response shape, same billing rate. | **Opt-in via `--model scribe_v2_medical`.** For clinical source audio. See "Choosing between v2 and v2 Medical" below. |
 | `scribe_v2_realtime` | WebSocket streaming recognition, ~150 ms latency. | **Not used.** Live-audio transport, irrelevant to transcribing files on disk. Out of scope by design. |
 | `scribe_v1`, `scribe_v1_experimental` | Prior generation. | Superseded by v2. Not offered by this skill. |
 
-The batch endpoint's full accepted roster is `scribe_v1`, `scribe_v1_experimental`,
-`scribe_v2`, `scribe_v2_medical` - confirmed 2026-09-14 by sending a deliberately
+`scribe_v3` was checked live on 2026-12-07: two 14 s clips with a known script came back
+word for word (33 of 33), with the keyterms "Medit" and "iTero" spelled right, and the
+cache and every format rendered unchanged. `scribe_v2` on the same clip wrote "Here's"
+for "Here is".
+
+As of 2026-09-14 the batch endpoint's accepted roster was `scribe_v1`, `scribe_v1_experimental`,
+`scribe_v2`, `scribe_v2_medical` - confirmed by sending a deliberately
 invalid `model_id` and reading the `unsupported_model` error, which enumerates
 them. That probe is the authoritative check when the docs page lags; the
 `/v1/models` endpoint lists text-to-speech models only and will not show Scribe.
 
-`keyterms` is accepted by both v2 models. It is NOT accepted with `scribe_v1` -
+`keyterms` is accepted by `scribe_v3` and both v2 models. It is NOT accepted with `scribe_v1` -
 the API returns HTTP 400 there.
 
 ## Choosing between v2 and v2 Medical
@@ -50,7 +56,7 @@ Fields this skill sends (`transcribe.py`):
 
 | Field | Value | Why |
 |---|---|---|
-| `model_id` | `scribe_v2` (default) or `scribe_v2_medical` | The batch STT model, set by `--model`. Recorded in the cache as `_model` so re-renders report the right engine. |
+| `model_id` | `scribe_v3` (default), `scribe_v2` or `scribe_v2_medical` | The batch STT model, set by `--model`. Recorded in the cache as `_model` so re-renders report the right engine. |
 | `file` | the audio bytes | Demuxed mono 16 kHz MP3 (see below). |
 | `diarize` | `true` (default) | Speaker separation → `speaker_0`, `speaker_1`, … |
 | `tag_audio_events` | `true` | Inline `[laughs]`, `[applause]`, etc. |
@@ -61,7 +67,7 @@ Fields this skill sends (`transcribe.py`):
 `keyterms` is a JSON array in the SDK; over raw multipart it is sent as **repeated
 `keyterms` parts** (`build_multipart` handles list values this way).
 
-## Constraints (Scribe v2)
+## Constraints (Scribe v3 and v2)
 
 | Limit | Value |
 |---|---|

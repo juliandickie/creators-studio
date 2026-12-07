@@ -27,7 +27,7 @@ ONE continuous TTS track and ONE continuous music track and replacing the entire
 audio bed, the seams disappear by construction.
 
 Architecture:
-    1. ElevenLabs TTS: POST /v1/text-to-speech/{voice_id} (eleven_v3 model, audio tags)
+    1. ElevenLabs TTS: POST /v1/text-to-speech/{voice_id} (eleven_v4 model, audio tags)
     2. Eleven Music: POST /v1/music (music_v2_5 model, instrumental, length-locked)
     3. FFmpeg mix:    sidechaincompress with apad for full-length ducked output
     4. FFmpeg swap:   -map 0:v -map 1:a -c:v copy lossless audio replacement
@@ -222,10 +222,13 @@ DEFAULT_OUTPUT_DIR = Path.home() / "Documents" / "creators_audio"
 
 ELEVENLABS_API = "https://api.elevenlabs.io"
 
-# TTS defaults - eleven_v3 with Natural stability mode (honors audio tags)
-DEFAULT_TTS_MODEL = "eleven_v3"
+# TTS defaults. v4.10.0: eleven_v4 (ElevenLabs' recommended upgrade from v3,
+# same price, audio tags supported). eleven_v3 stays available via --model.
+# v4 uses only stability and similarity_boost; it accepts style and
+# use_speaker_boost without error (verified 2026-12-07), which v3 still uses.
+DEFAULT_TTS_MODEL = "eleven_v4"
 DEFAULT_VOICE_SETTINGS = {
-    "stability": 0.5,           # Natural mode (between Creative and Robust)
+    "stability": 0.5,           # v3 Natural mode; mid-range consistency on v4
     "similarity_boost": 0.75,
     "style": 0.0,
     "use_speaker_boost": True,
@@ -439,8 +442,8 @@ def generate_narration(text: str, voice_id: str, api_key: str, model_id: str = D
                        voice_settings: dict | None = None, output_path: Path | None = None) -> dict:
     """Call ElevenLabs TTS for a continuous narration. Returns a result dict.
 
-    Default model is eleven_v3 with Natural stability - honors audio tags,
-    selective capitalization, and ellipses for pacing control.
+    Default model is eleven_v4 - honors audio tags, selective capitalization,
+    and ellipses for pacing control.
     """
     settings = voice_settings or DEFAULT_VOICE_SETTINGS
     if output_path is None:
@@ -2034,7 +2037,7 @@ def measure_voice_wpm(voice_id: str, api_key: str,
     per 3-candidate design call).
 
     Known limitations:
-    - Eleven v3 audio tags can change pacing dramatically, so the measurement
+    - Audio tags can change pacing dramatically, so the measurement
       is for the voice's NEUTRAL pace. Users applying heavy [contemplative]
       / [wistful] tagging should expect their effective output pace to be
       10-20% slower than the measured value.

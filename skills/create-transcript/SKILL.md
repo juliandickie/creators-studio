@@ -6,7 +6,7 @@ argument-hint: "[transcribe|watch|rename|retitle|cost|status] <file, folder, URL
 
 # Creators Studio - Transcript Creative Director
 
-<!-- ElevenLabs Scribe v2 (batch) speech-to-text. Shares the ElevenLabs key + config with /create-video audio. Version managed in plugin.json. -->
+<!-- ElevenLabs Scribe v3 (batch) speech-to-text. Shares the ElevenLabs key + config with /create-video audio. Version managed in plugin.json. -->
 <!-- This skill uses the /create-transcript command. Part of the creators-studio plugin. -->
 
 ## Core Principles
@@ -24,7 +24,7 @@ argument-hint: "[transcribe|watch|rename|retitle|cost|status] <file, folder, URL
 | `/create-transcript <file> --formats md,srt,vtt,json` | Choose output formats (`all` for every format; `json` always written). |
 | `/create-transcript <file> --keyterm-set dental` | Activate a named keyterm set (per-category vocab from config) on this video only. |
 | `/create-transcript <file> --keyterms "Medit,iTero,iDD"` | Add ad-hoc bias terms for this run (one-offs, unions on top of any set). |
-| `/create-transcript <file> --model scribe_v2_medical` | Use the clinical-speech model instead of the default `scribe_v2`. Same options, same rate. |
+| `/create-transcript <file> --model scribe_v2_medical` | Use the clinical-speech model instead of the default `scribe_v3`. Same options, same rate. |
 | `/create-transcript <file> --speakers "0=Julian,1=Dr Ahmad"` | Name diarized speakers up front. |
 | `/create-transcript <folder> --batch` | Transcribe every audio/video file in a folder. |
 | `/create-transcript rename --json X.json --speakers "0=Name,1=Name"` | Re-render formats with named speakers - no API call, no charge. |
@@ -71,7 +71,7 @@ names people, put those names in `--keyterms`.
 
 ### Step 3.5: Model
 
-Default to `scribe_v2` and say nothing. Only reach for `--model scribe_v2_medical`
+Default to `scribe_v3` and say nothing. Use `--model scribe_v2` only when the user asks for the previous model. Only reach for `--model scribe_v2_medical`
 when the source is clinical speech AND the user wants a *clean published
 transcript* rather than a verbatim record: the medical model normalises register
 (every "gonna" becomes "going to") and punctuates into shorter sentences. It is a
@@ -82,7 +82,7 @@ present it as "the more accurate one". See
 ### Step 4: Run
 
 ```bash
-python3 ${CLAUDE_SKILL_DIR}/scripts/transcribe.py "<file-or-folder>" --formats <chosen> [--model scribe_v2|scribe_v2_medical] [--keyterm-set NAME] [--keyterms "..."] [--speakers "..."] [--output-dir DIR]
+python3 ${CLAUDE_SKILL_DIR}/scripts/transcribe.py "<file-or-folder>" --formats <chosen> [--model scribe_v3|scribe_v2|scribe_v2_medical] [--keyterm-set NAME] [--keyterms "..."] [--speakers "..."] [--output-dir DIR]
 ```
 
 Outputs land in `<source>/transcripts/` unless `--output-dir` is given. Batch prints a per-file PASS/FAIL summary - if any file failed, report it, do not claim the batch succeeded.
@@ -147,6 +147,6 @@ Needs an ElevenLabs API key (shared with `/create-video audio`) at `~/.creators-
 
 ## References
 
-- `references/scribe-models.md` - Scribe v2 roster, endpoint, constraints, billing.
+- `references/scribe-models.md` - Scribe roster (v3 default), endpoint, constraints, billing.
 - `references/transcript-formats.md` - the five formats, timecodes, turn vs cue grouping.
 - `references/keyterms.md` - keyterm prompting, per-video sets vs always-on list, precedence, recommended config seed.

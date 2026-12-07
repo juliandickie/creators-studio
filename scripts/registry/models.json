@@ -4,7 +4,7 @@
     "image": "nano-banana-2",
     "video": "kling-v3",
     "music": "elevenlabs-music",
-    "transcription": "scribe-v2"
+    "transcription": "scribe-v3"
   },
   "models": {
     "kling-v3": {
@@ -321,6 +321,28 @@
           "pricing": {"mode": "subscription", "rate": null, "currency": "USD"},
           "availability": "GA",
           "notes": "Not yet refactored into ProviderBackend - audio_pipeline.py calls ElevenLabs directly. Registered so family_defaults.music is honest and the multi-model principle is upheld."
+        }
+      }
+    },
+    "scribe-v3": {
+      "display_name": "ElevenLabs Scribe v3",
+      "family": "transcription",
+      "tasks": ["speech-to-text"],
+      "doc": "skills/create-transcript/references/scribe-models.md",
+      "canonical_constraints": {
+        "max_file_bytes": 3221225472,
+        "max_duration_s": 36000,
+        "languages": "90+",
+        "max_keyterms": 1000,
+        "keyterm_max_chars": 50
+      },
+      "providers": {
+        "elevenlabs": {
+          "slug": "(direct)",
+          "capabilities": ["diarization", "audio_events", "word_timestamps", "keyterm_prompting", "entity_detection", "multichannel", "numbers_format", "secondary_languages"],
+          "pricing": {"mode": "subscription", "rate": null, "currency": "USD"},
+          "availability": "GA",
+          "notes": "Default batch model since v4.10.0. Same endpoint, fields, response shape and $0.20/hour list price as scribe-v2 (ElevenLabs API reference and pricing page, read 2026-12-07), with fewer word errors per ElevenLabs. Called directly by skills/create-transcript/scripts/transcribe.py, not via ProviderBackend."
         }
       }
     },
