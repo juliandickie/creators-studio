@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.10.0] - 2026-12-07
+
+### Changed
+
+- **Narration defaults to ElevenLabs Eleven v4** (`eleven_v4`). ElevenLabs recommends it over v3 for almost every case, at the same $0.08 per 1,000 characters. Audio tags, ellipses and capitalization still work. v4 uses only stability and similarity, and it accepts the plugin's `style` and `use_speaker_boost` settings without error. Voices can sound different on v4, so `--model eleven_v3` still gives the previous model. Live check 2026-12-07: two designed voices read the same 33-word script on v3 and v4. Measured WPM for four designed voices moved by under 5% on v4, and one voice came out about 4 dB quieter.
+- **Transcripts default to Scribe v3** (`scribe_v3`). Same endpoint, fields, response shape and $0.20/hour price as v2, with fewer word errors per ElevenLabs. `--model scribe_v2` still works. Live check 2026-12-07: two 14 s clips with a known script came back word for word (33 of 33), with the keyterms "Medit" and "iTero" right. A video first transcribed with v2 makes one new Scribe call on its next `watch`, because the cache is matched by model.
+- **Registry and cost table.** New `scribe-v3` entry, now the `transcription` family default. `cost_tracker.py` ElevenLabs rows repriced from the [API pricing page](https://elevenlabs.io/pricing/api), read 2026-12-07: $0.08 per 1,000 characters for v4, v3 and Multilingual v2, $0.04 for Flash, and the voice changer at $0.12 per minute. `scribe-v3` added in subscription mode.
+
+### Fixed
+
+- **`/create-transcript watch` could reuse the wrong model's transcript.** A cached transcript with no `_model` field was treated as the current default model. Those caches predate v4.6.0 and all came from `scribe_v2`, so with v3 as the default they would have been reused as v3 transcripts. They now count as `scribe_v2`. 1 new test (272 total).
+
 ## [4.9.0] - 2026-12-07
 
 ### Added
@@ -136,6 +148,7 @@ If the migration produces an unexpected result, users can:
 - **Empirical bake-off** PixVerse V6 vs Kling v3 Std vs VEO 3.1 Standard.
 - **Wire PixVerse into `video_sequence.py`** as a quality-tier alternative - needs a different shape than Kling's `multi_prompt` JSON array (PixVerse uses a single structured prompt + boolean toggle).
 
+[4.10.0]: https://github.com/juliandickie/creators-studio/releases/tag/v4.10.0
 [4.9.0]: https://github.com/juliandickie/creators-studio/releases/tag/v4.9.0
 [4.8.0]: https://github.com/juliandickie/creators-studio/releases/tag/v4.8.0
 [4.7.0]: https://github.com/juliandickie/creators-studio/releases/tag/v4.7.0

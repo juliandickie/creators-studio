@@ -298,6 +298,8 @@ Previous floor was 3.6+, inherited from the 2023-era `banana-claude` fork. That 
 
 - **v4.9.0 ElevenLabs model ids are config-overridable.** `audio_pipeline.py` sends `model_id` explicitly on every music and sound-effect call, because the ElevenLabs API default lags its deprecations. The defaults are `music_v2_5` and `eleven_text_to_sound_v3` (`music_v1` is removed on 2027-01-31, `eleven_text_to_sound_v2` on 2027-03-01). `elevenlabs_music_model` and `elevenlabs_sfx_model` in `~/.creators-studio/config.json` override them through `_configured_model()`, so a future ElevenLabs model swap is a config edit, not a release. TTS (`eleven_v3`) and voice design (`eleven_ttv_v3`) are not covered yet.
 
+- **v4.10.0 narration is `eleven_v4`, transcripts are `scribe_v3`.** Both are ElevenLabs' newest at the same price as the previous models, which stay selectable with `--model eleven_v3` and `--model scribe_v2`. v4 uses only stability and similarity, and it accepts the plugin's `style` and `use_speaker_boost` and ignores them. Stored `custom_voices.<role>.wpm` values should be re-measured with `voice-measure` after a TTS model change. `watch.find_cached` treats a cache with no `_model` as `scribe_v2`, never as the current default, because those caches predate v4.6.0.
+
 ## Upstream tracking
 
 Originally forked from https://github.com/AgriciDaniel/banana-claude (v1.4.1 baseline), now an independent project.

@@ -128,7 +128,7 @@ Google's official docs only document OAuth for Lyria, but spike 4 empirically ve
             │   │ ElevenLabs   │    │  Music (--music-source)│  │
             │   │ TTS          │    │  ┌──────────────────┐  │  │
             │   │ POST /v1/tts │    │  │ Lyria 2 (alt)    │  │  │
-            │   │ eleven_v3    │    │  │ Vertex AI        │  │  │
+            │   │ eleven_v4    │    │  │ Vertex AI        │  │  │
             │   │ + audio tags │    │  │ POST .../predict │  │  │
             │   └──────┬───────┘    │  │ lyria-002        │  │  │
             │          │            │  └──────────────────┘  │  │
@@ -296,15 +296,25 @@ audio_pipeline.py pipeline --voice 21m00Tcm4TlvDq8ikWAM ...  # literal voice_id
 
 ### Default model and settings
 
-- **Model:** `eleven_v3` (most expressive, supports audio tags, ellipses, capitalization)
-- **Stability:** 0.5 (Natural mode - honors audio tags but stays close to source text)
+- **Model:** `eleven_v4` (v4.10.0+, supports audio tags, ellipses and capitalization). `--model eleven_v3` for the previous model.
+- **Stability:** 0.5 (Natural mode on v3, mid-range delivery consistency on v4)
 - **Similarity boost:** 0.75 (closer to reference voice character)
 - **Style:** 0.0 (no extra stylistic exaggeration)
 - **Speaker boost:** true
 
+### Eleven v4 (default since v4.10.0)
+
+ElevenLabs recommends v4 over v3 for almost every case, at the same $0.08 per 1,000 characters ([Eleven v4 guide](https://elevenlabs.io/docs/overview/capabilities/text-to-speech/eleven-v4), read 2026-12-07). Differences that matter here:
+
+- **Voice settings:** v4 uses only stability and similarity. It accepts the plugin's `style` and `use_speaker_boost` without error and ignores them.
+- **Voice character:** v4 reproduces a voice more faithfully, so a voice can sound different from v3, including its loudness. In the 2026-12-07 test one designed narrator voice came out about 4 dB quieter on v4.
+- **Other languages:** a voice generating a language other than its own now speaks with a native accent instead of carrying its own accent over.
+- **Pacing:** in the 2026-12-07 test, measured WPM for four designed voices moved by under 5% on v4. Run `voice-measure --role <role>` after switching so line lengths use the v4 figure.
+- **Request size:** up to 10,000 characters per request, against 5,000 on v3.
+
 ### Audio tags
 
-Eleven v3 supports inline audio tags in the form `[tag-name]` placed immediately before the text they modify. The documented set is non-exhaustive - the model interprets unknown tags semantically via its training. Test with the tag flexibility experiment if you're unsure.
+Eleven v4 and v3 support inline audio tags in the form `[tag-name]` placed immediately before the text they modify. The documented set is non-exhaustive - the model interprets unknown tags semantically via its training. Test with the tag flexibility experiment if you're unsure.
 
 **Documented tags useful for narration:**
 - `[exhales]`, `[sighs]`, `[exhales sharply]`, `[inhales deeply]` - natural breath pauses for emotional weight
@@ -466,7 +476,7 @@ The reference phrase (`WPM_REFERENCE_PHRASE` in the script) is neutral news-regi
 ### Limitations
 
 - Single 40-word sample has some variance. Run the measurement twice and average if you need precision better than ±5 WPM.
-- eleven_v3 audio tags can change pacing dramatically - the stored value is for NEUTRAL speech. Tag-heavy narration will be slower.
+- Audio tags can change pacing dramatically - the stored value is for NEUTRAL speech. Tag-heavy narration will be slower.
 - The stored WPM is read by the Creative Director skill (not by `audio_pipeline.py` itself) when computing target line lengths for VEO clips. It appears in `voice-list` output for quick reference.
 
 ## Prompt engineering - Eleven Music (alternative provider)

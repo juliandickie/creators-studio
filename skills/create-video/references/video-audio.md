@@ -261,7 +261,7 @@ For multi-clip sequences where the seam issue from F3 matters, use the
 v3.7.1 audio replacement pipeline instead of relying on VEO's emergent
 audio. The pipeline strips the VEO audio entirely and replaces it with:
 
-1. **Continuous TTS narration** (single ElevenLabs call, eleven_v3 model with audio tags)
+1. **Continuous TTS narration** (single ElevenLabs call, eleven_v4 model with audio tags)
 2. **Continuous Eleven Music background bed** (single call, music_v2_5, instrumental)
 3. **FFmpeg side-chain ducked mix** (apad pattern to extend narration to music length)
 4. **Lossless audio swap into the video** (stream-copy video, AAC re-encode audio)

@@ -304,10 +304,10 @@ class TestModelSelection(unittest.TestCase):
     produced by the medical model must keep saying so on a later rename/retitle.
     """
 
-    def test_default_is_scribe_v2(self):
+    def test_default_is_scribe_v3(self):
         args = transcribe.build_parser().parse_args(["transcribe", "x.mp4"])
-        self.assertEqual(args.model, "scribe_v2")
-        self.assertEqual(transcribe.DEFAULT_MODEL, "scribe_v2")
+        self.assertEqual(args.model, "scribe_v3")
+        self.assertEqual(transcribe.DEFAULT_MODEL, "scribe_v3")
 
     def test_medical_is_selectable(self):
         args = transcribe.build_parser().parse_args(

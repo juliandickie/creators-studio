@@ -946,6 +946,18 @@ VEO Lite is now ~4× **cheaper** than Kling at comparable settings. Doesn't chan
 
 **Not done here:** the weekly model-reference sweep is a stack-watch job, built in a parallel session. TTS (`eleven_v3`) and voice design (`eleven_ttv_v3`) model ids are not config-overridable yet.
 
+### Session 31, part 2 (2026-12-07) - v4.10.0 Eleven v4 narration and Scribe v3
+
+**Scope:** Julian chose to keep the v4.9.0 config overrides, move narration to `eleven_v4` and transcripts to `scribe_v3`, and get a report on the non-ElevenLabs models before changing them.
+
+1. Checked `/v1/models` on the live account: `eleven_v4` has `can_do_text_to_speech`, so it works on the TTS endpoint the plugin calls. Read the Eleven v4 guide: only stability and similarity apply, voices can sound different, and cross-language output loses the source accent.
+2. Live v3 against v4 samples for two designed voices (33-word script with a tag and numbers). v4 accepted the existing voice settings. One voice came out about 4 dB quieter on v4.
+3. Measured v4 WPM for all four saved voices without saving it. Every value moved by under 5% from the stored v3 figure. Saving the v4 values waits on Julian's listen.
+4. `scribe_v3` checked on the v4 samples: word for word with keyterms. Fixed `watch.find_cached`, which treated a cache with no `_model` as the current default.
+5. Non-ElevenLabs audit by a Sonnet subagent, spot-checked: `gemini-3.1-flash-image-preview` (the direct-API image default) was shut down by Google on 2026-06-25, replacement `gemini-nano-banana-2.1`. `gemini-2.5-flash-image` shuts down 2027-03-15. The agent's claim that `google/veo-3.1-lite` was gone from Replicate was wrong: the API lists it.
+
+**Session spend:** four short TTS samples, four WPM measurements, three 14 s Scribe calls (subscription credits).
+
 ## Expansion Roadmap
 
 See `ROADMAP.md` for the full prioritized feature roadmap.
