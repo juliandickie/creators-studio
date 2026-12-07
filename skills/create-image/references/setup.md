@@ -11,8 +11,9 @@
 Walk the user through this:
 
 1. **Explain what they need:**
-   "To generate images, you need a free Google AI API key. This lets Claude
-   call Google's Gemini image generation models. No credit card required."
+   "To generate images, you need a Google AI API key with billing enabled
+   (the current Gemini image models have no free tier). This lets Claude
+   call Google's Gemini image generation models."
 
 2. **Direct them to get the key:**
    "Go to https://aistudio.google.com/apikey and:
@@ -29,7 +30,7 @@ Walk the user through this:
    python3 ${CLAUDE_SKILL_DIR}/scripts/setup_mcp.py --key THE_KEY_THEY_GAVE
    ```
 
-5. **Tell them to restart Claude Code** for the MCP server to load.
+5. **No restart needed.** The plugin's image MCP server reads the key on every call.
 
 6. **Billing info:** the current image models have no free tier. The key needs billing enabled. A 2K image on Nano Banana 2.1 costs about $0.05.
 
@@ -73,8 +74,8 @@ Then tell the user to run `/reload-plugins` in Claude Code.
 
 ## Where Keys Are Stored
 
-Both keys are saved to `~/.creators-studio/config.json` (for fallback scripts) and the
-Google key is also saved to `~/.claude/settings.json` (for the MCP server).
+Both keys are saved to `~/.creators-studio/config.json`. The plugin's image MCP server
+and the fallback scripts all read them from there.
 Keys never leave the user's machine.
 
 ## New User Guide
@@ -135,7 +136,7 @@ Copy-paste this message:
 
 > **Want AI image generation in Claude Code?**
 >
-> 1. Get a free API key: https://aistudio.google.com/apikey
+> 1. Get an API key (billing enabled): https://aistudio.google.com/apikey
 > 2. Run:
 > ```bash
 > git clone https://github.com/juliandickie/creators-studio.git ~/creators-studio

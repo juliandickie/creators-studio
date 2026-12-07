@@ -35,9 +35,7 @@ See `skills/create-image/references/prompt-engineering.md` for the full prompt c
 
 ## Fallback chain
 
-Primary: MCP (via the `@ycse/nanobanana-mcp` package) → Direct Gemini API → Replicate `google/nano-banana-2.1`.
-
-The MCP package (1.1.1) can only call the shut-down preview ids, so the Direct Gemini API tier is the only one on the current model. See `skills/create-image/references/mcp-tools.md`.
+Primary: the plugin's own image MCP server (`skills/create-image/scripts/mcp_server.py`, v4.11.0+, which calls `generate.py` and `edit.py`) → Direct Gemini API scripts → Replicate `google/nano-banana-2.1`. It replaced the third-party `@ycse/nanobanana-mcp`, which could only call shut-down model ids. See `skills/create-image/references/mcp-tools.md`.
 
 This ordering survives the v4.2.0 refactor. Future `_gemini_direct.py` backend will participate in routing at the "Direct Gemini API" tier. Replicate already implements `ProviderBackend`; MCP is invoked via a different surface (Claude Code native MCP client, not a provider backend).
 

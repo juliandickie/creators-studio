@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """
-Validate that the Creators Studio MCP server is properly configured.
+Validate that the Creators Studio image setup is ready.
 
 Checks:
-1. Claude Code settings.json has the MCP entry
-2. API key is present
-3. Node.js/npx is available
+1. The plugin's .mcp.json registers its own image MCP server (v4.11.0+)
+2. A Google AI API key is reachable (env or config.json)
+3. Notes a legacy @ycse/nanobanana-mcp registration, without failing
 4. Output directory exists or can be created
 
 Usage:
@@ -77,74 +77,33 @@ def main() -> int:
     print("=" * 40)
     results = []
 
-    # 1. Settings file exists
+    # 1. The plugin's own image MCP server is registered (v4.11.0+)
+    mcp_json = Path(_plugin_root) / ".mcp.json"
     results.append(check(
-        "Claude Code settings.json exists",
-        SETTINGS_PATH.exists(),
-        str(SETTINGS_PATH),
+        "Image MCP server registered in the plugin's .mcp.json",
+        mcp_json.exists() and "mcp_server.py" in mcp_json.read_text(),
+        str(mcp_json),
     ))
 
-    if not SETTINGS_PATH.exists():
-        print("\nCannot continue without settings.json.")
-        return 1
-
-    # 2. Load and parse settings
-    try:
-        with open(SETTINGS_PATH) as f:
-            settings = json.load(f)
-        results.append(check("settings.json is valid JSON", True))
-    except json.JSONDecodeError as e:
-        results.append(check("settings.json is valid JSON", False, str(e)))
-        return 1
-
-    # 3. MCP entry exists
-    servers = settings.get("mcpServers", {})
-    has_mcp = MCP_NAME in servers
-    results.append(check(f"MCP server '{MCP_NAME}' configured", has_mcp))
-
-    if has_mcp:
-        mcp = servers[MCP_NAME]
-
-        # 4. Command is npx
-        results.append(check(
-            "Command is 'npx'",
-            mcp.get("command") == "npx",
-            mcp.get("command", "(missing)"),
-        ))
-
-        # 5. Package is correct
-        args = mcp.get("args", [])
-        has_pkg = "@ycse/nanobanana-mcp" in args
-        results.append(check(
-            "Package is @ycse/nanobanana-mcp",
-            has_pkg,
-            str(args),
-        ))
-
-        # 6. API key present
-        env = mcp.get("env", {})
-        key = env.get("GOOGLE_AI_API_KEY", "")
-        results.append(check(
-            "GOOGLE_AI_API_KEY is set",
-            bool(key),
-            f"{key[:8]}...{key[-4:]}" if len(key) > 12 else "(empty or short)",
-        ))
-
-        # 7. Model configured
-        model = env.get("NANOBANANA_MODEL", "")
-        results.append(check(
-            "NANOBANANA_MODEL is set",
-            bool(model),
-            model or "(not set, will use package default)",
-        ))
-
-    # 8. Node.js/npx available
-    has_npx = shutil.which("npx") is not None
+    # 2. Google API key reachable by the server and the fallback scripts
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from generate import resolve_api_key  # noqa: E402
+    key = resolve_api_key()
     results.append(check(
-        "npx is available in PATH",
-        has_npx,
-        shutil.which("npx") or "not found",
+        "Google AI API key found (env or config.json)",
+        bool(key),
+        f"{key[:8]}...{key[-4:]}" if len(key) > 12 else "run /create-image setup",
     ))
+
+    # 3. Legacy @ycse/nanobanana-mcp still registered: inform, do not fail.
+    # It can only call shut-down models and adds a second set of image tools.
+    for cfg in (SETTINGS_PATH, Path.home() / ".claude.json"):
+        try:
+            if MCP_NAME in json.loads(cfg.read_text()).get("mcpServers", {}):
+                print(f"  [NOTE] Legacy '{MCP_NAME}' server is still registered in {cfg}. "
+                      f"Remove it with: claude mcp remove {MCP_NAME}")
+        except (OSError, json.JSONDecodeError):
+            pass
 
     # 9. Output directory
     if OUTPUT_DIR.exists():

@@ -12,6 +12,7 @@ Usage:
 import argparse
 import base64
 import json
+import mimetypes
 import os
 import re
 import sys
@@ -31,6 +32,7 @@ _SCRIPT_DIR = Path(__file__).resolve().parent
 sys.path.insert(0, str(_SCRIPT_DIR))
 from pantone_lookup import get_color_specs, hex_to_rgb
 from cost_tracker import PRICING  # noqa: E402  (sibling script, single price table)
+from generate import image_ext  # noqa: E402  (sibling script)
 
 # ---------------------------------------------------------------------------
 # Constants
@@ -390,9 +392,6 @@ def generate_images(plan, preset, output_dir, api_key):
         img_id = item["id"]
         ratio = item["aspect_ratio"]
         resolution = item["resolution"]
-        filename = f"{img_id}.png"
-        filepath = images_dir / filename
-
         print(f"  [{i+1}/{total}] Generating {item['description']}...", end=" ", flush=True)
 
         image_data, error = generate_single_image(
@@ -403,6 +402,8 @@ def generate_images(plan, preset, output_dir, api_key):
         )
 
         if image_data:
+            filename = img_id + image_ext(image_data)
+            filepath = images_dir / filename
             with open(filepath, "wb") as f:
                 f.write(image_data)
             print(f"OK -> {filename}")
@@ -460,7 +461,7 @@ def output_markdown(preset, colors_table, image_paths, output_dir):
 
     # Cover image
     if "cover" in image_paths:
-        lines.append(f"![Cover](images/cover.png)")
+        lines.append(f"![Cover](images/{Path(image_paths['cover']).name})")
         lines.append("")
 
     # Color Palette
@@ -480,7 +481,7 @@ def output_markdown(preset, colors_table, image_paths, output_dir):
     lines.append("")
 
     if "color-palette" in image_paths:
-        lines.append(f"![Color Palette](images/color-palette.png)")
+        lines.append(f"![Color Palette](images/{Path(image_paths['color-palette']).name})")
         lines.append("")
 
     # Typography
@@ -489,7 +490,7 @@ def output_markdown(preset, colors_table, image_paths, output_dir):
     lines.append(f"{typography}")
     lines.append("")
     if "typography-specimen" in image_paths:
-        lines.append(f"![Typography Specimen](images/typography-specimen.png)")
+        lines.append(f"![Typography Specimen](images/{Path(image_paths['typography-specimen']).name})")
         lines.append("")
 
     # Photography Style
@@ -506,7 +507,7 @@ def output_markdown(preset, colors_table, image_paths, output_dir):
         if pid in image_paths:
             label = pid.replace("-", " ").title()
             lines.append(f"### {label}")
-            lines.append(f"![{label}](images/{pid}.png)")
+            lines.append(f"![{label}](images/{Path(image_paths[pid]).name})")
             lines.append("")
 
     # Visual Motifs
@@ -516,7 +517,7 @@ def output_markdown(preset, colors_table, image_paths, output_dir):
     lines.append("")
     for pid in ["motif-sample", "motif-sample-alt"]:
         if pid in image_paths:
-            lines.append(f"![Motif Sample](images/{pid}.png)")
+            lines.append(f"![Motif Sample](images/{Path(image_paths[pid]).name})")
             lines.append("")
 
     # Do's and Don'ts
@@ -527,7 +528,7 @@ def output_markdown(preset, colors_table, image_paths, output_dir):
     lines.append("")
     for pid in ["do-example-1", "do-example-2", "do-example-3"]:
         if pid in image_paths:
-            lines.append(f"![Do Example](images/{pid}.png)")
+            lines.append(f"![Do Example](images/{Path(image_paths[pid]).name})")
             lines.append("")
 
     lines.append("## Don'ts")
@@ -537,7 +538,7 @@ def output_markdown(preset, colors_table, image_paths, output_dir):
     lines.append("")
     for pid in ["dont-example-1", "dont-example-2", "dont-example-3"]:
         if pid in image_paths:
-            lines.append(f"![Don't Example](images/{pid}.png)")
+            lines.append(f"![Don't Example](images/{Path(image_paths[pid]).name})")
             lines.append("")
 
     # Templates
@@ -548,7 +549,7 @@ def output_markdown(preset, colors_table, image_paths, output_dir):
         for tid in template_ids:
             label = tid.replace("template-", "").replace("-", " ").title()
             lines.append(f"### {label}")
-            lines.append(f"![{label}](images/{tid}.png)")
+            lines.append(f"![{label}](images/{Path(image_paths[tid]).name})")
             lines.append("")
 
     md_path = output_dir / "brand-book.md"
@@ -734,8 +735,9 @@ def _img_to_data_uri(img_path):
     if not img_path or not Path(img_path).exists():
         return ""
     with open(img_path, "rb") as f:
-        data = base64.b64encode(f.read()).decode("ascii")
-    return f"data:image/png;base64,{data}"
+        raw = f.read()
+    mime = mimetypes.guess_type("x" + image_ext(raw))[0]
+    return f"data:{mime};base64,{base64.b64encode(raw).decode('ascii')}"
 
 
 def output_html(preset, colors_table, image_paths, output_dir, logo_path=None):

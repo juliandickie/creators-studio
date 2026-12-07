@@ -32,6 +32,7 @@ from scripts.paths import (  # noqa: E402
     config_path as _csd_config,
 )
 from cost_tracker import PRICING  # noqa: E402  (sibling script, single price table)
+from generate import image_ext  # noqa: E402  (sibling script)
 
 DEFAULT_MODEL = "gemini-nano-banana-2.1"
 DEFAULT_RESOLUTION = "2K"
@@ -188,7 +189,7 @@ def cmd_generate(args):
         prompt = build_variation_prompt(args.idea, style_name, preset_data)
         print(json.dumps({"status": "generating", "style": style_name}), file=sys.stderr)
         image_data = _generate_image(prompt, DEFAULT_MODEL, args.ratio, args.resolution, api_key)
-        image_path = test_dir / f"{style_name}.png"
+        image_path = test_dir / f"{style_name}{image_ext(image_data)}"
         with open(image_path, "wb") as f:
             f.write(image_data)
         variations.append({

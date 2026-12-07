@@ -43,6 +43,7 @@ OUTPUT_DIR = Path.home() / "Documents" / "creators_generated"
 API_BASE = "https://generativelanguage.googleapis.com/v1beta/models"
 
 from cost_tracker import _lookup_cost  # noqa: E402  (sibling script, single price table)
+from generate import image_ext  # noqa: E402  (sibling script)
 
 
 def _load_api_key(cli_key=None):
@@ -210,8 +211,7 @@ def cmd_generate(args):
         # Clean name for filename
         safe_name = re.sub(r'[^\w\s-]', '', slide_name).strip().lower()
         safe_name = re.sub(r'[\s]+', '-', safe_name)
-        filename = f"slide-{slide_num}-{safe_name}{mode_suffix}.png"
-        filepath = output_dir / filename
+        stem = f"slide-{slide_num}-{safe_name}{mode_suffix}"
 
         print(f"  [{i+1}/{len(slides)}] Slide {slide_num}: {slide_name}...", end=" ", flush=True)
 
@@ -224,6 +224,8 @@ def cmd_generate(args):
         )
 
         if image_data:
+            filename = stem + image_ext(image_data)
+            filepath = output_dir / filename
             with open(filepath, "wb") as f:
                 f.write(image_data)
             print(f"OK → {filename}")

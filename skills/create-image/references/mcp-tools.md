@@ -1,129 +1,83 @@
-# MCP Tools Reference -- @ycse/nanobanana-mcp
+# MCP Tools Reference -- Creators Studio image server
 
-> Package: `@ycse/nanobanana-mcp`
-> GitHub: https://github.com/YCSE/nanobanana-mcp
+> Server: `skills/create-image/scripts/mcp_server.py` (stdlib Python, stdio), registered
+> by the plugin's `.mcp.json` as `image`. Claude Code shows its tools as
+> `mcp__plugin_creators-studio_image__<tool>`.
+>
+> Since v4.11.0 it replaces the third-party `@ycse/nanobanana-mcp`. That package (1.1.1,
+> the latest) hard-codes two model ids Google shut down on 2026-06-25 and cannot reach
+> Nano Banana 2.1. Remove an old registration with `claude mcp remove nanobanana-mcp`.
 
-> **Model limit (checked 2026-12-07):** version 1.1.1, the latest on npm (published
-> 2026-03-03), hard-codes two model ids, `gemini-3.1-flash-image-preview` and
-> `gemini-3-pro-image-preview`. Google shut both down on 2026-06-25. The server
-> cannot use `gemini-nano-banana-2.1`: any other `NANOBANANA_MODEL` value is
-> silently replaced with `gemini-3.1-flash-image-preview`, and `set_model` only
-> accepts `flash` or `pro`. The preview id still answered on 2026-12-07, but it can
-> stop at any time. When it does, the MCP path fails and the direct Gemini path
-> (`generate.py`, `edit.py`, default `gemini-nano-banana-2.1`) takes over.
+The tools call the same code as `generate.py` and `edit.py`, so the server and the CLI
+scripts share one request path, one default model (`gemini-nano-banana-2.1`) and one
+retry policy (HTTP 429, 500 and 503, three attempts). The `model` argument accepts any
+Gemini id: a retired id returns Google's own error instead of being silently replaced.
 
 ## Tools
 
-### gemini_generate_image
-Generate an image from a text prompt.
+### generate_image
+New image from a prompt.
 
-**Parameters:**
-| Param | Type | Required | Description |
-|-------|------|----------|-------------|
-| `prompt` | string | Yes | Text description of the image to generate |
+| Param | Type | Required | Notes |
+|-------|------|----------|-------|
+| `prompt` | string | Yes | Narrative scene description |
+| `aspect_ratio` | string | No | One of the 14 ratios. Default `1:1` |
+| `resolution` | string | No | `1K`, `2K`, `4K`, or `512` (only `gemini-3.1-flash-image`). Default `2K` |
+| `model` | string | No | Default `gemini-nano-banana-2.1` |
+| `reference_images` | string[] | No | Up to 14 absolute paths (up to 4 characters, 10 objects) |
+| `thinking` | string | No | `minimal`, `medium` (2.1 only), `high` |
 
-**Returns:** Image data + file path (saved to `~/Documents/creators_generated/`)
+### edit_image
+Edit an existing image with a text instruction. For iterative refinement, edit the latest result again.
 
-**Example usage in Claude Code:**
-```
-User: "Generate a sunset over mountains in watercolor style"
-→ Claude calls gemini_generate_image with prompt
-→ Returns image path and description
-```
+| Param | Type | Required | Notes |
+|-------|------|----------|-------|
+| `image_path` | string | Yes | Absolute path |
+| `prompt` | string | Yes | What to change |
+| `model` | string | No | Default `gemini-nano-banana-2.1` |
 
-### gemini_edit_image
-Edit an existing image with text instructions.
+### chat
+Multi-turn image session (`/create-image chat`). Each call sends the whole session so far,
+including the model's earlier replies with their `thoughtSignature` parts, which Gemini 3
+image models need to keep characters and style consistent.
 
-**Parameters:**
-| Param | Type | Required | Description |
-|-------|------|----------|-------------|
-| `imagePath` | string | Yes | Path to the image file to edit |
-| `prompt` | string | Yes | Edit instructions |
+| Param | Type | Required | Notes |
+|-------|------|----------|-------|
+| `message` | string | Yes | This turn's instruction |
+| `session` | string | No | Conversation name. Default `default` |
+| `reset` | boolean | No | Start the session over |
+| `aspect_ratio`, `resolution`, `model` | string | No | As in `generate_image` |
 
-**Returns:** Modified image data + file path
+Sessions live in the server process and are lost when Claude Code restarts it. Each turn
+adds an image to the request, so reset or start a new session for an unrelated subject.
 
-**Example:**
-```
-User: "Remove the background from ~/Documents/photo.png"
-→ Claude calls gemini_edit_image with path and instruction
-```
+### describe_image
+Text description of an image from a Gemini text model (default `gemini-4-neon`). Used by
+`/create-image reverse` for Gemini's perspective. Image models always answer with an
+image, so this tool does not use them.
 
-### gemini_chat
-Multi-turn visual conversation maintaining session context.
+| Param | Type | Required | Notes |
+|-------|------|----------|-------|
+| `image_path` | string | Yes | Absolute path |
+| `prompt` | string | Yes | What to ask |
+| `model` | string | No | Default `gemini-4-neon` |
 
-**Parameters:**
-| Param | Type | Required | Description |
-|-------|------|----------|-------------|
-| `message` | string | Yes | Chat message (can reference previous images) |
+## Results and errors
 
-**Returns:** Text response + optional image
+Every tool returns JSON text. Image tools return `path` (the saved file, named by its real
+format, usually `.jpg`), `model` and the request settings; open the file to look at it.
+Failures come back with `isError: true` and Google's message, for example a 404 for a
+retired model id or a `blockReason` for a safety block.
 
-**Key feature:** Session consistency -- maintains style, characters, and context across turns. Great for iterative refinement.
+## API key and output
 
-### set_aspect_ratio
-Configure the aspect ratio for subsequent image generations.
+The key comes from `GOOGLE_AI_API_KEY` / `GOOGLE_API_KEY`, else `google_ai_api_key` in
+`~/.creators-studio/config.json` (written by `/create-image setup`). It is never passed
+through a tool call. Images are saved to `~/Documents/creators_generated/`.
 
-**Parameters:**
-| Param | Type | Required | Description |
-|-------|------|----------|-------------|
-| `ratio` | string | Yes | Aspect ratio (e.g., "16:9", "1:1", "9:16") |
-
-**Supported ratios:** 1:1, 16:9, 9:16, 4:3, 3:4, 2:3, 3:2, 4:5, 5:4, 1:4, 4:1, 1:8, 8:1, 21:9
-
-### set_model
-Switch the active Gemini model.
-
-**Parameters:**
-| Param | Type | Required | Description |
-|-------|------|----------|-------------|
-| `model` | string | Yes | `flash` or `pro` |
-
-**Accepted values (version 1.1.1):**
-- `flash` maps to `gemini-3.1-flash-image-preview` (shut down by Google 2026-06-25)
-- `pro` maps to `gemini-3-pro-image-preview` (shut down by Google 2026-06-25)
-
-Neither maps to a current model. Use the direct Gemini path for `gemini-nano-banana-2.1`.
-
-### get_image_history
-Retrieve list of images generated in the current session.
-
-**Parameters:** None
-
-**Returns:** Array of image entries with paths and prompts
-
-### clear_conversation
-Reset session context and conversation history.
-
-**Parameters:** None
-
-**Returns:** Confirmation of reset
-
-## Environment Variables
-
-| Variable | Required | Description |
-|----------|----------|-------------|
-| `GOOGLE_AI_API_KEY` | Yes | API key from https://aistudio.google.com/apikey |
-| `NANOBANANA_MODEL` | No | Model override. Version 1.1.1 accepts only the two shut-down preview ids and ignores anything else (default: `gemini-3.1-flash-image-preview`) |
-
-## Output Directory
-All generated images are saved to: `~/Documents/creators_generated/`
-
-Images are named with timestamps for easy identification.
-
-## Feature Availability via MCP
-
-Some newer Gemini API features depend on the MCP package version of `@ycse/nanobanana-mcp`. Check the package version to confirm support:
-
-| Feature | API Status | MCP Support |
-|---------|-----------|-------------|
-| `imageSize` (resolution control) | Available | Depends on package version |
-| Thinking level (`thinkingConfig`) | Available | Depends on package version |
-| Search grounding (`googleSearch`) | Available | Depends on package version |
-| Image-only output (`responseModalities: ["IMAGE"]`) | Available | Depends on package version |
-| Multi-image input (up to 14 refs) | Available | Via `gemini_chat` with image paths |
-| All 14 aspect ratios | Available | Via `set_aspect_ratio` |
-
-If a feature is not yet supported by the MCP package, you can still use it via direct API calls with the fallback scripts (`scripts/generate.py` and `scripts/edit.py`).
+Every path a tool receives (`image_path`, `reference_images`) must be a JPEG, PNG, WebP or
+GIF, checked by its first bytes. Paths come from Claude, so from any text Claude has read;
+the check keeps other files from being uploaded to Google.
 
 ## ImageConfig Parameter Reference
 

@@ -65,7 +65,7 @@ GA since 2026-05-28, no shutdown date. Not wired into this plugin and not tested
 
 **Note:** A live call to `gemini-3.1-flash-image-preview` on 2026-12-07 still returned an image, so Google has not yet turned the endpoint off. It can stop at any time. An earlier version of this file said `gemini-3-pro-image-preview` shut down on 2026-03-09; that date belongs to the text model `gemini-3-pro-preview`.
 
-**MCP server:** `@ycse/nanobanana-mcp` 1.1.1 (the latest release) only accepts `gemini-3.1-flash-image-preview` and `gemini-3-pro-image-preview`. Any other `NANOBANANA_MODEL` value is silently replaced with `gemini-3.1-flash-image-preview`. See `mcp-tools.md`.
+**MCP server:** since v4.11.0 the plugin ships its own image server (`scripts/mcp_server.py`), which uses `gemini-nano-banana-2.1` by default and accepts any model id. It replaced `@ycse/nanobanana-mcp` 1.1.1, which can only call the two shut-down preview ids. See `mcp-tools.md`.
 
 ## Domain-to-Model Routing
 

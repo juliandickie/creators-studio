@@ -962,7 +962,19 @@ VEO Lite is now ~4× **cheaper** than Kling at comparable settings. Doesn't chan
 
 **Session spend:** four Gemini images (about $0.15) and one Replicate image ($0.0336).
 
-**Not done here:** `generate.py` saves JPEG bytes with a `.png` name (pre-existing, every recent image). `generate.py` still caps reference images at 3 although 2.1 takes 14. Nano Banana 2.1 model cards are not pinned in `../dev-docs/`.
+**Part 2, same day (user asked to tackle the three open items, with a ponytail review after every step):**
+
+1. **Own MCP server.** The user chose to build one rather than depend on an upstream. A background agent read two newer npm servers (`@fjacquet/nano-banana-mcp` 3.3.0, `@kindlmann/nano-banana-mcp` 2.1.0) for lessons. `mcp_server.py` (stdio JSON-RPC, stdlib) wraps `generate.py`/`edit.py`, registered by `.mcp.json`. Tools: `generate_image`, `edit_image`, `chat` (multi-turn via a new `history` argument on `generate_image`, keeping `thoughtSignature` parts), `describe_image` (`gemini-4-neon`, because Nano Banana 2.1 ignores text-only requests). Nested `claude -p --plugin-dir .` showed the three plugin tools loading.
+2. **File names follow the bytes.** Google's `generateContent` has no PNG output option (three field names tried, all rejected free), so `image_ext()` names files by their magic bytes in six scripts; storyboards keep the real extension.
+3. **14 reference images.** Live: 5 references fused into one scene, and a 28.6 MB request was accepted.
+4. Retry loops in `generate.py` and `edit.py` merged into `post_gemini()`; the key moved from the URL query to the `x-goog-api-key` header.
+5. `setup_mcp.py` saves the key only; `validate_setup.py` checks `.mcp.json` and notes a legacy `nanobanana-mcp` registration.
+6. The review loop on the server found three issues, all fixed: chat history stored the model's reply as the user's turn (so earlier instructions were lost), the tools would upload any file (now images only), and a non-object JSON line could end the server. Re-verified live with a two-turn owl chat.
+7. 287 tests pass.
+
+**Spend, part 2:** about ten 1K Gemini images (about $0.35) and a few text calls.
+
+**Not done here:** the user's own `~/.claude.json` still registers `nanobanana-mcp` (needs their go to remove). Nano Banana 2.1 model cards are not pinned in `../dev-docs/`. `abtester.py`, `slides.py`, `social.py` and `brandbook.py` still carry their own request loops rather than `post_gemini()`.
 
 ## Expansion Roadmap
 

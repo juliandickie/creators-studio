@@ -35,6 +35,8 @@ import time
 from datetime import datetime
 from pathlib import Path
 
+from generate import image_ext  # noqa: E402  (sibling script)
+
 DEFAULT_MODEL = "gemini-nano-banana-2.1"
 DEFAULT_RESOLUTION = "4K"
 OUTPUT_DIR = Path.home() / "Documents" / "creators_generated"
@@ -478,7 +480,7 @@ def resize_for_platform(input_path, output_path, target_w, target_h):
             try:
                 subprocess.run(
                     [sips, "--resampleHeightWidth", str(target_h), str(target_w),
-                     str(input_path), "--out", str(output_path)],
+                     "-s", "format", "png", str(input_path), "--out", str(output_path)],
                     check=True, capture_output=True, timeout=30,
                 )
                 return {
@@ -492,7 +494,9 @@ def resize_for_platform(input_path, output_path, target_w, target_h):
             except (subprocess.CalledProcessError, subprocess.TimeoutExpired, FileNotFoundError):
                 pass
 
-    # Path C - full fallback: copy unchanged, emit structured missing-tool warning
+    # Path C - full fallback: copy unchanged, emit structured missing-tool warning.
+    # The copy keeps the source format, so it keeps the source extension too.
+    output_path = Path(output_path).with_suffix(Path(input_path).suffix)
     shutil.copy2(input_path, output_path)
     src_ratio_str = f" (source ratio ≠ target ratio)" if (
         src_dims and abs((src_dims[0] / src_dims[1]) - target_ratio) >= 0.005
@@ -500,6 +504,7 @@ def resize_for_platform(input_path, output_path, target_w, target_h):
     return {
         "success": False,
         "method": "copy_fallback",
+        "output_path": str(output_path),
         "tool": None,
         "source_dimensions": list(src_dims) if src_dims else None,
         "output_dimensions": list(src_dims) if src_dims else None,  # unchanged!
@@ -586,7 +591,7 @@ def cmd_generate(args):
 
         # Save original (uncropped)
         safe_ratio = ratio.replace(":", "x")
-        original_filename = f"original_{safe_ratio}_{timestamp}.png"
+        original_filename = f"original_{safe_ratio}_{timestamp}{image_ext(image_data)}"
         original_path = output_dir / original_filename
         with open(original_path, "wb") as f:
             f.write(image_data)
@@ -618,7 +623,7 @@ def cmd_generate(args):
                 "pixels": f"{target_w}x{target_h}",
                 "ratio": ratio,
                 "original": str(original_path),
-                "cropped": str(cropped_path),
+                "cropped": sizing.get("output_path", str(cropped_path)),
                 "success": sizing["success"],
                 "method": sizing["method"],
                 "tool": sizing["tool"],

@@ -361,8 +361,8 @@ def _build_review_manifest(plan, storyboard_dir, plan_path):
     frames = {}
     for shot in plan.get("shots", []):
         num = shot["number"]
-        start_file = storyboard_path / f"start-{num:02d}.png"
-        end_file = storyboard_path / f"end-{num:02d}.png"
+        start_file = _frame_file(storyboard_path, "start", num)
+        end_file = _frame_file(storyboard_path, "end", num)
         use_interpolation = bool(shot.get("use_veo_interpolation"))
         frames[str(num)] = {
             "start": _sha256_file(start_file),
@@ -536,6 +536,15 @@ def _copy_file(src, dst):
     Path(dst).parent.mkdir(parents=True, exist_ok=True)
     shutil.copy2(str(src), str(dst))
     return str(Path(dst).resolve())
+
+
+def _frame_file(storyboard_dir, kind, num):
+    """Newest storyboard frame of any image type. Gemini returns JPEG; older frames are .png."""
+    found = [f for f in Path(storyboard_dir).glob(f"{kind}-{num:02d}.*")
+             if f.suffix in (".png", ".jpg", ".webp")]
+    if not found:
+        return Path(storyboard_dir) / f"{kind}-{num:02d}.png"
+    return max(found, key=lambda f: f.stat().st_mtime)
 
 
 # ---------------------------------------------------------------------------
@@ -732,7 +741,7 @@ def cmd_storyboard(args):
         ], api_key)
 
         start_src = start_result.get("path", "")
-        start_dst = str(output_dir / f"start-{num:02d}.png")
+        start_dst = str(output_dir / f"start-{num:02d}{Path(start_src).suffix}")
         if start_src and Path(start_src).exists():
             _copy_file(start_src, start_dst)
         else:
@@ -756,7 +765,7 @@ def cmd_storyboard(args):
             ], api_key)
 
             end_src = end_result.get("path", "")
-            end_dst = str(output_dir / f"end-{num:02d}.png")
+            end_dst = str(output_dir / f"end-{num:02d}{Path(end_src).suffix}")
             if end_src and Path(end_src).exists():
                 _copy_file(end_src, end_dst)
             else:
@@ -928,8 +937,8 @@ def _build_review_sheet(plan, storyboard_dir, *, override_model=None, plan_path=
         video_cost += per_shot_cost
 
         # Frame file presence check.
-        start_file = storyboard_path / f"start-{num:02d}.png"
-        end_file = storyboard_path / f"end-{num:02d}.png"
+        start_file = _frame_file(storyboard_path, "start", num)
+        end_file = _frame_file(storyboard_path, "end", num)
         start_present = start_file.exists()
         end_required = not use_interpolation
         end_present = end_file.exists() if end_required else None
@@ -1215,8 +1224,8 @@ def cmd_generate(args):
             _progress({"skipped": num, "reason": "no prompt"})
             continue
 
-        start_frame = storyboard_dir / f"start-{num:02d}.png"
-        end_frame = storyboard_dir / f"end-{num:02d}.png"
+        start_frame = _frame_file(storyboard_dir, "start", num)
+        end_frame = _frame_file(storyboard_dir, "end", num)
 
         # v3.6.2: `use_veo_interpolation: true` on the shot means VEO
         # picks its own ending. We still require a start frame but the
@@ -1497,7 +1506,7 @@ def main():
     p_rev.add_argument("--plan", required=True, help="Path to shot-list.json")
     p_rev.add_argument(
         "--storyboard", required=True,
-        help="Storyboard directory (containing start-NN.png / end-NN.png frames)",
+        help="Storyboard directory (containing start-NN / end-NN image frames)",
     )
     p_rev.add_argument(
         "--output", default=None,

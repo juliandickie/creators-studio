@@ -12,16 +12,14 @@ Usage:
 import argparse
 import base64
 import json
-import os
 import sys
-import time
-import urllib.request
 from datetime import datetime
 from pathlib import Path
 
+from generate import image_ext, post_gemini, resolve_api_key  # noqa: E402  (sibling script)
+
 DEFAULT_MODEL = "gemini-nano-banana-2.1"
 OUTPUT_DIR = Path.home() / "Documents" / "creators_generated"
-API_BASE = "https://generativelanguage.googleapis.com/v1beta/models"
 
 
 def edit_image(image_path, prompt, model, api_key):
@@ -41,8 +39,6 @@ def edit_image(image_path, prompt, model, api_key):
                   ".webp": "image/webp", ".gif": "image/gif"}
     mime_type = mime_types.get(suffix, "image/png")
 
-    url = f"{API_BASE}/{model}:generateContent?key={api_key}"
-
     body = {
         "contents": [
             {
@@ -57,41 +53,7 @@ def edit_image(image_path, prompt, model, api_key):
         },
     }
 
-    data = json.dumps(body).encode("utf-8")
-    req = urllib.request.Request(
-        url,
-        data=data,
-        headers={"Content-Type": "application/json"},
-        method="POST",
-    )
-
-    max_retries = 3
-    result = None
-    for attempt in range(max_retries):
-        try:
-            with urllib.request.urlopen(req, timeout=120) as resp:
-                result = json.loads(resp.read().decode("utf-8"))
-            break  # Success
-        except urllib.error.HTTPError as e:
-            error_body = e.read().decode("utf-8") if e.fp else ""
-            if e.code == 429 and attempt < max_retries - 1:
-                wait = 2 ** (attempt + 1)
-                print(json.dumps({"retry": True, "attempt": attempt + 1, "wait_seconds": wait, "reason": "rate_limited"}), file=sys.stderr)
-                time.sleep(wait)
-                req = urllib.request.Request(url, data=data, headers={"Content-Type": "application/json"}, method="POST")
-                continue
-            if e.code == 400 and "FAILED_PRECONDITION" in error_body:
-                print(json.dumps({"error": True, "status": 400, "message": "Billing not enabled. Enable billing at https://aistudio.google.com/apikey"}))
-                sys.exit(1)
-            print(json.dumps({"error": True, "status": e.code, "message": error_body}))
-            sys.exit(1)
-        except urllib.error.URLError as e:
-            print(json.dumps({"error": True, "message": str(e.reason)}))
-            sys.exit(1)
-
-    if result is None:
-        print(json.dumps({"error": True, "message": "Max retries exceeded"}))
-        sys.exit(1)
+    result = post_gemini(model, api_key, body)
 
     # Extract image from response
     candidates = result.get("candidates", [])
@@ -118,11 +80,12 @@ def edit_image(image_path, prompt, model, api_key):
     # Save image
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
     timestamp = datetime.now().strftime("%Y%m%d_%H%M%S_%f")
-    filename = f"banana_edit_{timestamp}.png"
+    image_bytes = base64.b64decode(image_data)
+    filename = f"banana_edit_{timestamp}{image_ext(image_bytes)}"
     output_path = (OUTPUT_DIR / filename).resolve()
 
     with open(output_path, "wb") as f:
-        f.write(base64.b64decode(image_data))
+        f.write(image_bytes)
 
     return {
         "path": str(output_path),
@@ -141,20 +104,7 @@ def main():
 
     args = parser.parse_args()
 
-    api_key = args.api_key or os.environ.get("GOOGLE_AI_API_KEY") or os.environ.get("GOOGLE_API_KEY")
-    if not api_key:
-        # v4.2.2: canonical config dir (auto-migrates from ~/.banana/ on first call).
-        _plugin_root = str(Path(__file__).resolve().parent.parent.parent.parent)
-        if _plugin_root not in sys.path:
-            sys.path.insert(0, _plugin_root)
-        from scripts.paths import config_path as _csd_config  # noqa: E402
-        config_path = _csd_config()
-        if config_path.exists():
-            try:
-                with open(config_path) as f:
-                    api_key = json.load(f).get("google_ai_api_key", "")
-            except (json.JSONDecodeError, OSError):
-                pass
+    api_key = resolve_api_key(args.api_key)
     if not api_key:
         print(json.dumps({"error": True, "message": "No API key. Run /create-image setup, set GOOGLE_AI_API_KEY env, or pass --api-key"}))
         sys.exit(1)
