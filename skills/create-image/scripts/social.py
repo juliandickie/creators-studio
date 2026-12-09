@@ -37,7 +37,7 @@ import time
 from datetime import datetime
 from pathlib import Path
 
-from generate import image_ext  # noqa: E402  (sibling script)
+from generate import GeminiError, image_ext, post_gemini  # noqa: E402  (sibling script)
 
 DEFAULT_MODEL = "gemini-nano-banana-3"
 DEFAULT_RESOLUTION = "4K"  # ratio path only (models without exact sizes)
@@ -45,7 +45,6 @@ EXACT_SIZE_MODELS = {"gemini-nano-banana-3"}  # render "<width>x<height>" direct
 SHAPE_TOLERANCE = 0.03  # placements within 3% of a shape share one call; the rest is a tiny crop
 MIN_GEN_AREA = 2048 * 2048  # render each shape at no less than the 2K tier, then downscale
 OUTPUT_DIR = Path.home() / "Documents" / "creators_generated"
-API_BASE = "https://generativelanguage.googleapis.com/v1beta/models"
 
 # ---------------------------------------------------------------------------
 # Platform definitions
@@ -342,11 +341,6 @@ def generation_size(width, height):
 
 def generate_image(prompt, model, aspect_ratio, resolution, api_key, image_only=True):
     """Call Gemini API to generate an image. Returns (image_bytes, error_string)."""
-    import urllib.request
-    import urllib.error
-
-    url = f"{API_BASE}/{model}:generateContent?key={api_key}"
-
     modalities = ["IMAGE"] if image_only else ["TEXT", "IMAGE"]
     body = {
         "contents": [{"parts": [{"text": prompt}]}],
@@ -356,47 +350,23 @@ def generate_image(prompt, model, aspect_ratio, resolution, api_key, image_only=
             "imageConfig": {k: v for k, v in {"aspectRatio": aspect_ratio, "imageSize": resolution}.items() if v},
         },
     }
+    try:
+        result = post_gemini(model, api_key, body, raise_errors=True)
+    except GeminiError as e:
+        return None, f"HTTP {e.status}: {str(e)[:300]}" if e.status else f"Network error: {e}"
 
-    data = json.dumps(body).encode("utf-8")
+    candidates = result.get("candidates", [])
+    if not candidates:
+        reason = result.get("promptFeedback", {}).get("blockReason", "No candidates")
+        return None, f"No candidates: {reason}"
 
-    max_retries = 5
-    for attempt in range(max_retries):
-        try:
-            req = urllib.request.Request(
-                url, data=data,
-                headers={"Content-Type": "application/json"},
-                method="POST",
-            )
-            with urllib.request.urlopen(req, timeout=180) as resp:
-                result = json.loads(resp.read().decode("utf-8"))
+    parts = candidates[0].get("content", {}).get("parts", [])
+    for part in parts:
+        if "inlineData" in part:
+            return base64.b64decode(part["inlineData"]["data"]), None
 
-            candidates = result.get("candidates", [])
-            if not candidates:
-                reason = result.get("promptFeedback", {}).get("blockReason", "No candidates")
-                return None, f"No candidates: {reason}"
-
-            parts = candidates[0].get("content", {}).get("parts", [])
-            for part in parts:
-                if "inlineData" in part:
-                    return base64.b64decode(part["inlineData"]["data"]), None
-
-            finish_reason = candidates[0].get("finishReason", "UNKNOWN")
-            return None, f"No image in response. finishReason: {finish_reason}"
-
-        except urllib.error.HTTPError as e:
-            error_body = e.read().decode("utf-8") if e.fp else ""
-            if e.code == 429 and attempt < max_retries - 1:
-                wait = min(2 ** (attempt + 1), 32)
-                print(f"  Rate limited (429). Waiting {wait}s... (attempt {attempt + 1}/{max_retries})", file=sys.stderr)
-                time.sleep(wait)
-                continue
-            if e.code == 400 and "FAILED_PRECONDITION" in error_body:
-                return None, "Billing not enabled. Enable at https://aistudio.google.com/apikey"
-            return None, f"HTTP {e.code}: {error_body[:300]}"
-        except urllib.error.URLError as e:
-            return None, f"Network error: {e.reason}"
-
-    return None, "Max retries exceeded"
+    finish_reason = candidates[0].get("finishReason", "UNKNOWN")
+    return None, f"No image in response. finishReason: {finish_reason}"
 
 
 # ---------------------------------------------------------------------------

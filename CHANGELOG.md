@@ -5,6 +5,22 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+
+- **The image batch scripts share `post_gemini()`.** `abtester.py`, `slides.py`, `social.py` and `brandbook.py` no longer carry their own request loops. They send the key in the `x-goog-api-key` header instead of the URL, retry HTTP 429, 500 and 503 (three attempts), and wait up to 600 s for a reply. `social.py` used to retry a 429 five times; it now follows the shared three attempts. `social.py` keeps its exact-shape request (`imageSize` `WIDTHxHEIGHT`, no `aspectRatio`).
+- **`post_gemini(raise_errors=True)`** raises `GeminiError` (the message, plus the HTTP status when there is one) instead of printing JSON and exiting, so a batch records one failed image and carries on. `generate.py`, `edit.py` and the MCP server keep the exiting behaviour.
+
+### Fixed
+
+- **`abtester.py` no longer stops at the first failed variation.** A failed variation keeps its place in `variations`, with `error` and a cost of 0 instead of `image_path`, so the numbers you pass to `rate` still match the styles. The script exits 1 only when every variation failed.
+- **A dropped connection no longer crashes a batch.** `post_gemini()` now reports a reset or cut-off reply as a failed request (`Connection lost: ...`) instead of an unhandled exception. It does not retry, because Google may already have billed the job.
+
+### Added
+
+- 6 tests in `tests/test_batch_scripts.py` (319 in total). For each batch script, a 503 is retried, a 400 on one image does not stop the batch, and the key travels in the header.
+
 ## [4.12.0] - 2026-12-09
 
 ### Added
@@ -217,6 +233,7 @@ If the migration produces an unexpected result, users can:
 - **Empirical bake-off** PixVerse V6 vs Kling v3 Std vs VEO 3.1 Standard.
 - **Wire PixVerse into `video_sequence.py`** as a quality-tier alternative - needs a different shape than Kling's `multi_prompt` JSON array (PixVerse uses a single structured prompt + boolean toggle).
 
+[Unreleased]: https://github.com/juliandickie/creators-studio/compare/v4.12.0...HEAD
 [4.12.0]: https://github.com/juliandickie/creators-studio/releases/tag/v4.12.0
 [4.11.1]: https://github.com/juliandickie/creators-studio/releases/tag/v4.11.1
 [4.11.0]: https://github.com/juliandickie/creators-studio/releases/tag/v4.11.0

@@ -32,7 +32,6 @@ import os
 import re
 import sys
 import time
-import urllib.request
 from datetime import datetime
 from pathlib import Path
 
@@ -40,10 +39,9 @@ DEFAULT_MODEL = "gemini-nano-banana-3"
 DEFAULT_RESOLUTION = "4K"
 DEFAULT_RATIO = "16:9"
 OUTPUT_DIR = Path.home() / "Documents" / "creators_generated"
-API_BASE = "https://generativelanguage.googleapis.com/v1beta/models"
 
 from cost_tracker import _lookup_cost  # noqa: E402  (sibling script, single price table)
-from generate import image_ext  # noqa: E402  (sibling script)
+from generate import GeminiError, image_ext, post_gemini  # noqa: E402  (sibling script)
 
 
 def _load_api_key(cli_key=None):
@@ -115,9 +113,7 @@ def parse_prompts_markdown(md_path):
 
 
 def generate_single_image(prompt, model, aspect_ratio, resolution, api_key):
-    """Call Gemini API to generate a single image. Returns image bytes or None."""
-    url = f"{API_BASE}/{model}:generateContent?key={api_key}"
-
+    """Call Gemini API to generate a single image. Returns (image bytes, None) or (None, error)."""
     body = {
         "contents": [{"parts": [{"text": prompt}]}],
         "generationConfig": {
@@ -128,45 +124,22 @@ def generate_single_image(prompt, model, aspect_ratio, resolution, api_key):
             },
         },
     }
+    try:
+        result = post_gemini(model, api_key, body, raise_errors=True)
+    except GeminiError as e:
+        return None, f"HTTP {e.status}: {str(e)[:200]}" if e.status else f"Network error: {e}"
 
-    data = json.dumps(body).encode("utf-8")
+    candidates = result.get("candidates", [])
+    if not candidates:
+        return None, result.get("promptFeedback", {}).get("blockReason", "No candidates")
 
-    max_retries = 3
-    for attempt in range(max_retries):
-        try:
-            req = urllib.request.Request(
-                url, data=data,
-                headers={"Content-Type": "application/json"},
-                method="POST",
-            )
-            with urllib.request.urlopen(req, timeout=180) as resp:
-                result = json.loads(resp.read().decode("utf-8"))
+    parts = candidates[0].get("content", {}).get("parts", [])
+    for part in parts:
+        if "inlineData" in part:
+            return base64.b64decode(part["inlineData"]["data"]), None
 
-            # Extract image
-            candidates = result.get("candidates", [])
-            if not candidates:
-                return None, result.get("promptFeedback", {}).get("blockReason", "No candidates")
-
-            parts = candidates[0].get("content", {}).get("parts", [])
-            for part in parts:
-                if "inlineData" in part:
-                    return base64.b64decode(part["inlineData"]["data"]), None
-
-            finish_reason = candidates[0].get("finishReason", "UNKNOWN")
-            return None, f"No image in response. finishReason: {finish_reason}"
-
-        except urllib.error.HTTPError as e:
-            error_body = e.read().decode("utf-8") if e.fp else ""
-            if e.code == 429 and attempt < max_retries - 1:
-                wait = 2 ** (attempt + 1)
-                print(f"  Rate limited. Waiting {wait}s...", file=sys.stderr)
-                time.sleep(wait)
-                continue
-            return None, f"HTTP {e.code}: {error_body[:200]}"
-        except urllib.error.URLError as e:
-            return None, f"Network error: {e.reason}"
-
-    return None, "Max retries exceeded"
+    finish_reason = candidates[0].get("finishReason", "UNKNOWN")
+    return None, f"No image in response. finishReason: {finish_reason}"
 
 
 def cmd_generate(args):

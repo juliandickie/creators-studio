@@ -16,8 +16,6 @@ import base64
 import json
 import os
 import sys
-import time
-import urllib.request
 from datetime import datetime
 from pathlib import Path
 
@@ -32,12 +30,11 @@ from scripts.paths import (  # noqa: E402
     config_path as _csd_config,
 )
 from cost_tracker import PRICING  # noqa: E402  (sibling script, single price table)
-from generate import image_ext  # noqa: E402  (sibling script)
+from generate import GeminiError, image_ext, post_gemini  # noqa: E402  (sibling script)
 
 DEFAULT_MODEL = "gemini-nano-banana-3"
 DEFAULT_RESOLUTION = "2K"
 DEFAULT_RATIO = "1:1"
-API_BASE = "https://generativelanguage.googleapis.com/v1beta/models"
 OUTPUT_DIR = Path.home() / "Documents" / "creators_generated"
 PREFS_PATH = _csd_ab_prefs()
 HISTORY_DIR = _csd_ab_hist()
@@ -80,8 +77,7 @@ def _load_api_key(cli_key):
 
 
 def _generate_image(prompt, model, ratio, resolution, api_key):
-    """Single Gemini API call with 3-retry exponential backoff on 429."""
-    url = f"{API_BASE}/{model}:generateContent?key={api_key}"
+    """Single Gemini API call. Returns (image bytes, None) or (None, error)."""
     body = {
         "contents": [{"parts": [{"text": prompt}]}],
         "generationConfig": {
@@ -89,43 +85,21 @@ def _generate_image(prompt, model, ratio, resolution, api_key):
             "imageConfig": {"aspectRatio": ratio, "imageSize": resolution},
         },
     }
-    data = json.dumps(body).encode("utf-8")
-
-    max_retries = 3
-    for attempt in range(max_retries):
-        req = urllib.request.Request(url, data=data, headers={"Content-Type": "application/json"}, method="POST")
-        try:
-            with urllib.request.urlopen(req, timeout=120) as resp:
-                result = json.loads(resp.read().decode("utf-8"))
-            break
-        except urllib.error.HTTPError as e:
-            error_body = e.read().decode("utf-8") if e.fp else ""
-            if e.code == 429 and attempt < max_retries - 1:
-                wait = 2 ** (attempt + 1)
-                print(json.dumps({"retry": True, "attempt": attempt + 1, "wait_seconds": wait}), file=sys.stderr)
-                time.sleep(wait)
-                continue
-            print(json.dumps({"error": True, "status": e.code, "message": error_body}), file=sys.stderr)
-            sys.exit(1)
-        except urllib.error.URLError as e:
-            print(json.dumps({"error": True, "message": str(e.reason)}), file=sys.stderr)
-            sys.exit(1)
-    else:
-        print(json.dumps({"error": True, "message": "Max retries exceeded"}), file=sys.stderr)
-        sys.exit(1)
+    try:
+        result = post_gemini(model, api_key, body, raise_errors=True)
+    except GeminiError as e:
+        return None, f"HTTP {e.status}: {str(e)[:200]}" if e.status else f"Network error: {e}"
 
     candidates = result.get("candidates", [])
     if not candidates:
-        print(json.dumps({"error": True, "message": "No candidates returned"}), file=sys.stderr)
-        sys.exit(1)
+        return None, "No candidates returned"
 
     parts = candidates[0].get("content", {}).get("parts", [])
     for part in parts:
         if "inlineData" in part:
-            return base64.b64decode(part["inlineData"]["data"])
+            return base64.b64decode(part["inlineData"]["data"]), None
 
-    print(json.dumps({"error": True, "message": "No image in response"}), file=sys.stderr)
-    sys.exit(1)
+    return None, "No image in response"
 
 
 def _load_preset(name):
@@ -188,7 +162,12 @@ def cmd_generate(args):
     for style_name in styles:
         prompt = build_variation_prompt(args.idea, style_name, preset_data)
         print(json.dumps({"status": "generating", "style": style_name}), file=sys.stderr)
-        image_data = _generate_image(prompt, DEFAULT_MODEL, args.ratio, args.resolution, api_key)
+        image_data, error = _generate_image(prompt, DEFAULT_MODEL, args.ratio, args.resolution, api_key)
+        if not image_data:
+            # Keep the slot so rate's 1-based indices still match the styles.
+            print(json.dumps({"status": "failed", "style": style_name, "error": error}), file=sys.stderr)
+            variations.append({"style": style_name, "prompt": prompt, "error": error, "cost": 0})
+            continue
         image_path = test_dir / f"{style_name}{image_ext(image_data)}"
         with open(image_path, "wb") as f:
             f.write(image_data)
@@ -217,6 +196,8 @@ def cmd_generate(args):
         json.dump(result, f, indent=2)
 
     print(json.dumps(result, indent=2))
+    if all("error" in v for v in variations):
+        sys.exit(1)
 
 
 def cmd_rate(args):

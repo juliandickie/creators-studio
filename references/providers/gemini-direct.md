@@ -6,6 +6,7 @@
 
 - `skills/create-image/scripts/generate.py` - text-to-image
 - `skills/create-image/scripts/edit.py` - image-to-image editing
+- `abtester.py`, `slides.py`, `social.py`, `brandbook.py` - batch scripts; they call `generate.post_gemini(raise_errors=True)` and record a `GeminiError` per failed image
 
 **Refactor status:** In sub-project A, Gemini direct remains wired through the legacy scripts. A follow-up migrates these into `scripts/backends/_gemini_direct.py` implementing the `ProviderBackend` interface. The legacy code paths continue working unchanged until then.
 
