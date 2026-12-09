@@ -183,7 +183,7 @@ For `/create-image edit`, enhance the instruction -- don't pass raw text. Name t
 
 **Transparency prompts:** describe only the subject. Never write "checkerboard", "white background" or "solid background", even to forbid them; they leave fringes. For glass, smoke and steam, say how see-through it is ("a crystal goblet, semi-transparent").
 
-**Layers:** name each element, front-most last. If the user names none, look at the image and pick up to 5 main ones. The tool asks for the input's exact shape, so the layers line up with the original. Sources larger than 2048x2048 in area come back scaled to the 2K tier, because every layer is billed by size; pass `resolution` for full size. Use `thinking: "high"` for dense posters. Layer 0 is redrawn, so pixels outside the removed objects can shift; check the stack with the recomposite command in `references/post-processing.md`. Every returned layer or cutout is billed as an image.
+**Layers:** name each element, front-most last. If the user names none, look at the image and pick up to 5 main ones. The tool asks for the input's exact shape, so the layers line up with the original. Sources over Google's exact-size budget (the 2K tier) come back at the largest size of the same shape it accepts. Use `thinking: "high"` for dense posters. Layer 0 is redrawn, so pixels outside the removed objects can shift; check the stack with the recomposite command in `references/post-processing.md`. Every returned layer or cutout is billed as an image.
 
 **SVG on photos:** it redraws and recomposes the scene. Use `split_layers` for photos and `svg: true` for flat artwork. For a faithful trace of an existing raster logo, `/create-image vectorize` (Recraft) is still the tool.
 

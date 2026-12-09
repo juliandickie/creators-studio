@@ -38,7 +38,8 @@ SESSIONS = {}
 
 _RESOLUTION = {
     "type": "string", "pattern": r"^(512|1K|2K|4K|8K|[1-9][0-9]*x[1-9][0-9]*)$",
-    "description": ("1K, 2K, 4K, 8K, or exact pixels such as 1080x1350. 8K and exact pixels need "
+    "description": ("1K, 2K, 4K, 8K, or exact pixels such as 1080x1350, up to the 2K budget (about "
+                    "2048x2048; use 4K or 8K with aspect_ratio for larger). 8K and exact pixels need "
                     "gemini-nano-banana-3; 512 only on gemini-3.1-flash-image."),
 }
 _THINKING = {"type": "string", "enum": ["minimal", "medium", "high"],

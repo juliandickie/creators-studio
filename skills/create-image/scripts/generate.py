@@ -43,6 +43,46 @@ TASKS = {"upscale": "UPSCALE", "svg": "SVG_LAYERING"}  # nano-banana-3 only
 def valid_resolution(resolution):
     return resolution in VALID_RESOLUTIONS or bool(EXACT_SIZE.match(resolution))
 
+
+# Google accepts an exact size of at most 4096 patches of 32x32 px, each side rounded
+# up (the 2K tier), in a shape from 1:8 to 8:1. Probed live 2026-12-09; anything else
+# is a free HTTP 400 whose message blames the aspect ratio even when the size is the fault.
+PATCH, PATCH_BUDGET = 32, 4096
+MAX_SHAPE = 8
+
+
+def patches(width, height):
+    """32x32 px patches Google counts for an exact size, each side rounded up."""
+    return -(-width // PATCH) * -(-height // PATCH)
+
+
+def largest_exact_size(width, height):
+    """Largest exact WIDTHxHEIGHT of this shape that Google accepts. Shapes past
+    8:1 are clamped to 8:1."""
+    ratio = min(max(width, height) / min(width, height), MAX_SHAPE)
+    # Size the short side, so a clamped 8:1 stays exact. Patches cover at least
+    # the area, so the area budget bounds the short side from above.
+    short = int((PATCH_BUDGET * PATCH * PATCH / ratio) ** 0.5) + 1
+    while patches(round(short * ratio), short) > PATCH_BUDGET:
+        short -= 1
+    long_ = round(short * ratio)
+    return f"{long_}x{short}" if width >= height else f"{short}x{long_}"
+
+
+def exact_size_error(resolution):
+    """Why Google would refuse this exact WIDTHxHEIGHT, or None (tier names pass)."""
+    if not resolution or not EXACT_SIZE.match(resolution):
+        return None
+    width, height = map(int, resolution.split("x"))
+    if max(width, height) > MAX_SHAPE * min(width, height):
+        return f"Exact size {resolution} is wider or taller than 8:1. Google accepts exact sizes from 1:8 to 8:1."
+    if patches(width, height) > PATCH_BUDGET:
+        return (f"Exact size {resolution} is over the 2K budget: Google takes at most {PATCH_BUDGET} "
+                f"patches of {PATCH}x{PATCH} px and this needs {patches(width, height)}. Ask for "
+                f"{largest_exact_size(width, height)} or smaller, or for a resolution of 4K or 8K "
+                f"with --aspect-ratio.")
+    return None
+
 # v3.6.3: MIME type detection for --reference-image inputs. Gemini
 # image generation accepts PNG/JPEG/WebP/GIF reference images as
 # inlineData parts alongside the text prompt. v4.11.0: Nano Banana 2.1
@@ -220,6 +260,10 @@ def generate_image(prompt, model, aspect_ratio, resolution, api_key,
     generate a fresh frame that matches the character and wardrobe of
     a previous storyboard frame without locking the composition.
     """
+    size_error = exact_size_error(resolution)
+    if size_error:
+        print(json.dumps({"error": True, "message": size_error}))
+        sys.exit(1)
     modalities = ["IMAGE"] if image_only or task else ["TEXT", "IMAGE"]
 
     # Build the parts list. Text prompt first, then reference images.
@@ -321,7 +365,7 @@ def main():
     parser = argparse.ArgumentParser(description="Generate images via Gemini REST API")
     parser.add_argument("--prompt", required=True, help="Image generation prompt")
     parser.add_argument("--aspect-ratio", default=DEFAULT_RATIO, help=f"Aspect ratio (default: {DEFAULT_RATIO})")
-    parser.add_argument("--resolution", default=DEFAULT_RESOLUTION, help=f"1K, 2K, 4K, 8K or exact WIDTHxHEIGHT such as 1080x1350 (8K and exact sizes need gemini-nano-banana-3; 512 only on gemini-3.1-flash-image; default: {DEFAULT_RESOLUTION})")
+    parser.add_argument("--resolution", default=DEFAULT_RESOLUTION, help=f"1K, 2K, 4K, 8K or exact WIDTHxHEIGHT such as 1080x1350, up to the 2K budget of about 2048x2048 (8K and exact sizes need gemini-nano-banana-3; 512 only on gemini-3.1-flash-image; default: {DEFAULT_RESOLUTION})")
     parser.add_argument("--model", default=DEFAULT_MODEL, help=f"Model ID (default: {DEFAULT_MODEL})")
     parser.add_argument("--api-key", default=None, help="Google AI API key (or set GOOGLE_AI_API_KEY env)")
     parser.add_argument("--thinking", default=None, choices=["minimal", "medium", "high"], help="Thinking level (medium needs gemini-nano-banana-3 or 2.1)")

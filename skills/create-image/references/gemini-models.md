@@ -157,7 +157,7 @@ Control output resolution with the `imageSize` parameter. Note the **UPPERCASE**
 Nano Banana 3 takes `imageSize` as an exact `"<width>x<height>"` string. Verified 2026-12-09:
 
 - `1080x1350` returned exactly 1080x1350 and was billed at the 2K tier (1,680 tokens).
-- **An exact size is at most 4096 patches of 32x32 px, each side rounded up (the 2K tier), about 2048x2048 at 1:1.** `2048x2048`, `2560x1000` and `1448x1810` pass. `2047x2049`, `1831x2289`, `3547x1182` and `3840x2160` are a free HTTP 400 whose message wrongly blames the aspect ratio. For a larger deliverable, ask for `4K` or `8K` with an aspect ratio and downscale.
+- **An exact size is at most 4096 patches of 32x32 px, each side rounded up (the 2K tier), about 2048x2048 at 1:1.** `2048x2048`, `2560x1000` and `1448x1810` pass. `2047x2049`, `1831x2289`, `3547x1182` and `3840x2160` are a free HTTP 400 whose message wrongly blames the aspect ratio. For a larger deliverable, ask for `4K` or `8K` with an aspect ratio and downscale. `generate.py`, `edit.py` and the MCP server refuse a size Google would refuse before the call, and name the largest accepted size of that shape.
 - Billing is by area: up to 1.1 MP bills as 1K, and any larger size Google accepts bills as 2K. `cost_tracker.py` also maps larger areas to 4K (up to 17 MP) and 8K, but no exact size Google accepts reaches them.
 - A shape outside 1:8 to 8:1 is a free HTTP 400.
 - `512` is a free HTTP 400 ("Image size 512 is not supported for this model").

@@ -1041,7 +1041,19 @@ Opened as PR #29, CI green, awaiting merge and tag. **Handoff:** [docs/SESSION-H
 6. `/ponytail:ponytail-review` found one more rejected shape: `gads-leaderboard` (728x90) is 8.09:1, past Google's 8:1, and its size 5695x704 is a free 400 (probed). `generation_size()` now clamps the shape to 8:1 and sizes the short side, so the clamp stays exact. The leaderboard asks for 5696x712; a live run (about $0.05) returned it and the 728x90 output looked right. The test now checks the 1:8 to 8:1 range for every placement.
 7. Corrected the v4.12.0 docs that said an exact size bills as 4K up to 17 MP and as 8K above that. Those are billing tiers for named sizes; an exact size only ever bills as 1K or 2K.
 
-**Not done:** `generate.py`, `edit.py` and the MCP server still pass an over-budget exact size straight to Google, which answers with the misleading aspect-ratio 400. A client-side check would give a clear message.
+**Not done:** `generate.py`, `edit.py` and the MCP server still pass an over-budget exact size straight to Google, which answers with the misleading aspect-ratio 400. A client-side check would give a clear message. (Done in session 36.)
+
+### Session 36 (2026-12-09) - generate.py, edit.py and the MCP server check exact sizes
+
+**Scope:** the open item from session 35, on top of branch `fix/social-size-budget` (PR #31). No version bump.
+
+1. Moved the size rule from `social.py` into `generate.py`: `PATCH`, `PATCH_BUDGET`, `MAX_SHAPE`, `patches()` and `largest_exact_size()` (the body of the old `generation_size()`). `social.generation_size()` keeps only its own rule: `None` when the placement is over the budget.
+2. New `generate.exact_size_error()` names the problem: over the 2K budget (with the patch count, the largest accepted size of that shape, and `4K` or `8K` with `--aspect-ratio` as the way to a larger image), or a shape past 1:8 or 8:1. `generate_image()` checks it first, so `generate.py`, `edit.py` and every MCP tool (generate, chat, edit, cutout, layers, upscale) stop before reading images or calling Google. Tier names such as `4K` pass untouched.
+3. Found and fixed the same bug in `edit.layer_size()`: it capped layers at 2048x2048 in area, so every photo over the 2K tier asked for a size Google refuses. A free probe confirmed it: Google answered `2508x1672` (the old size for a 6000x4000 photo, 4187 patches) with the misleading aspect-ratio 400. It now asks for the largest size of the photo's shape within the budget (2496x1664, 4056 patches). A source past 8:1 keeps its size, so the new check names the shape problem instead of the layers silently changing shape.
+4. Tests: one per script (`generate_image()`, the `edit.py` CLI, and the MCP `generate_image` and `edit_image` tools). The layer-size test checked area, which passed while Google refused the size; it now checks patches. 324 tests pass.
+5. Free live probes with the real key: `generate.py --resolution 3840x2160`, `edit.py` on a real image and the MCP server over stdio all print the new message in about 0.06 s. Run again with every request forced through a dead proxy, they print the same message, while a valid `2K` request through that proxy fails with "Connection refused". So no request leaves the machine. No paid calls this session.
+
+**Not done:** a paid live layer split of a photo over the 2K tier with the new size. The new size is within the probed rule (sizes of 4047 and 4070 patches rendered live in session 35).
 
 ## Expansion Roadmap
 

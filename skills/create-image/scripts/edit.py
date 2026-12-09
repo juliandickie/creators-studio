@@ -25,8 +25,9 @@ import json
 import sys
 from pathlib import Path
 
-from generate import (BACKGROUNDS, DEFAULT_MODEL, OUTPUT_FORMATS, TASKS,  # noqa: E402  (sibling script)
-                      VALID_RATIOS, generate_image, image_size, resolve_api_key, valid_resolution)
+from generate import (BACKGROUNDS, DEFAULT_MODEL, MAX_SHAPE, OUTPUT_FORMATS,  # noqa: E402  (sibling script)
+                      PATCH_BUDGET, TASKS, VALID_RATIOS, generate_image, image_size,
+                      largest_exact_size, patches, resolve_api_key, valid_resolution)
 
 
 def cutout_prompt(objects):
@@ -49,21 +50,19 @@ def layers_prompt(layers):
             f"with {', '.join(layers)} removed, {named}.")
 
 
-LAYER_MAX_AREA = 2048 * 2048  # the 2K billing tier; Google bills each layer by output area
-
-
 def layer_size(image_path, resolution=None):
-    """Layers must line up with the source, so ask for its exact shape. Sources
-    above the 2K tier are scaled down to fit it (same shape), because every
-    layer is billed by area: a 24 MP photo would bill each layer at 8K."""
+    """Layers must line up with the source, so ask for its exact shape. Google
+    refuses exact sizes over the 2K tier, so larger sources are scaled down to
+    the largest size of the same shape it accepts."""
     if resolution:
         return resolution
     size = image_size(Path(image_path).expanduser().read_bytes())
     if not size:
         return None
     width, height = size
-    scale = min(1.0, (LAYER_MAX_AREA / (width * height)) ** 0.5)
-    return f"{int(width * scale)}x{int(height * scale)}"  # round down: never cross into the next tier
+    if patches(width, height) <= PATCH_BUDGET or max(width, height) > MAX_SHAPE * min(width, height):
+        return f"{width}x{height}"  # as is: Google takes it, or exact_size_error names the bad shape
+    return largest_exact_size(width, height)
 
 
 def edit_image(image_path, prompt, model, api_key, extra_images=None, aspect_ratio=None,
