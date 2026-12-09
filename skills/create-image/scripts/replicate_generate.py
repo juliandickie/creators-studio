@@ -1,13 +1,19 @@
 #!/usr/bin/env python3
 """Creators Studio -- Replicate API Backend: Image Generation
 
-Generate images via the Replicate API using google/nano-banana-2.1.
-Uses only Python stdlib (no pip dependencies).
+Generate images via the Replicate API. Default model google/nano-banana-3;
+also google/nano-banana-2.1, bytedance/seedream-5-lite and
+bytedance/seedream-5-pro. Uses only Python stdlib (no pip dependencies).
 
 Usage:
-    replicate_generate.py --prompt "a cat in space" [--aspect-ratio 16:9] [--resolution 2K]
-                          [--output-format png] [--image-input img.png] [--api-key KEY]
-                          [--google-search] [--image-search]
+    replicate_generate.py --prompt "a cat in space" [--model SLUG] [--aspect-ratio 16:9]
+                          [--resolution 2K] [--output-format png] [--image-input img.png]
+                          [--transparent] [--thinking minimal] [--max-images 4]
+                          [--google-search] [--image-search] [--api-key KEY]
+
+v4.12.0: one request path for every Replicate image model. MODELS holds each
+model's input names and allowed values, read from its Replicate schema on
+2026-12-09. replicate_edit.py calls run() with the image to edit.
 """
 
 import argparse
@@ -21,30 +27,55 @@ import urllib.request
 from datetime import datetime
 from pathlib import Path
 
-MODEL = "google/nano-banana-2.1"
+from generate import image_ext  # noqa: E402  (sibling script)
+
+DEFAULT_MODEL = "google/nano-banana-3"
 DEFAULT_RESOLUTION = "2K"
 DEFAULT_RATIO = "1:1"
 DEFAULT_FORMAT = "png"
 OUTPUT_DIR = Path.home() / "Documents" / "creators_generated"
 API_BASE = "https://api.replicate.com/v1/models"
-POLL_TIMEOUT = 300  # seconds
+# Replicate bills a prediction the client stopped waiting for; Seedream sets
+# took up to 160 s on 2026-12-09.
+POLL_TIMEOUT = 600  # seconds
 
 # v3.8.1: User-Agent for Replicate API. Cloudflare's edge rules reject
 # the default Python-urllib/3.x user agent on some endpoints (HTTP 403
 # error 1010 - observed on /v1/account during v3.8.0 work on the video
-# side). The image-gen path currently works only because /v1/models/.../
-# predictions has more lenient Cloudflare rules, but this is defensive
-# hardening in case those rules tighten in the future. Deliberately
-# duplicated from _replicate_backend.REPLICATE_USER_AGENT (no cross-skill
-# import to avoid sys.path gymnastics).
+# side). Deliberately duplicated from _replicate_backend.REPLICATE_USER_AGENT
+# (no cross-skill import to avoid sys.path gymnastics).
 REPLICATE_USER_AGENT = "creators-studio/3.8.1 (+https://github.com/juliandickie/creators-studio)"
 
-VALID_RATIOS = {"1:1", "16:9", "9:16", "4:3", "3:4", "2:3", "3:2",
-                "4:5", "5:4", "21:9", "1:4", "4:1", "1:8", "8:1",
-                "match_input_image"}
-VALID_RESOLUTIONS = {"1K", "2K", "4K"}  # nano-banana-2.1 on Replicate has no 512
-VALID_FORMATS = {"jpg", "png"}
-MAX_IMAGE_INPUTS = 14
+_GEMINI_RATIOS = {"1:1", "2:3", "3:2", "3:4", "4:3", "4:5", "5:4", "9:16", "16:9", "21:9"}
+_SEEDREAM_RATIOS = {"1:1", "4:3", "3:4", "16:9", "9:16", "3:2", "2:3", "21:9"}
+# size: the input name for resolution. jpeg: how the model spells JPEG.
+# extras: the optional flags this model takes.
+MODELS = {
+    "google/nano-banana-3": {
+        "size": "resolution", "sizes": {"1K", "2K", "4K", "8K"}, "ratios": _GEMINI_RATIOS,
+        "jpeg": "jpg", "max_inputs": 14, "extras": {"transparent", "thinking"},
+    },
+    "google/nano-banana-2.1": {
+        "size": "resolution", "sizes": {"1K", "2K", "4K"},
+        "ratios": _GEMINI_RATIOS | {"1:4", "4:1", "1:8", "8:1"},
+        "jpeg": "jpg", "max_inputs": 14, "extras": {"google_search", "image_search"},
+    },
+    "bytedance/seedream-5-lite": {
+        "size": "size", "sizes": {"2K", "3K"}, "ratios": _SEEDREAM_RATIOS,
+        "jpeg": "jpeg", "max_inputs": 14, "extras": {"max_images"},
+    },
+    "bytedance/seedream-5-pro": {
+        "size": "size", "sizes": {"1K", "1.5K", "2K"}, "ratios": _SEEDREAM_RATIOS,
+        "jpeg": "jpeg", "max_inputs": 10, "extras": set(),
+    },
+}
+FLAG_NAMES = {"transparent": "--transparent", "thinking": "--thinking", "max_images": "--max-images",
+              "google_search": "--google-search", "image_search": "--image-search"}
+
+
+def _fail(message, **extra):
+    print(json.dumps({"error": True, "message": message, **extra}))
+    sys.exit(1)
 
 
 def _load_config_token():
@@ -58,35 +89,26 @@ def _load_config_token():
     if config_path.is_file():
         try:
             with open(config_path, "r") as f:
-                data = json.load(f)
-            return data.get("replicate_api_token")
+                return json.load(f).get("replicate_api_token")
         except (json.JSONDecodeError, OSError):
             pass
     return None
 
 
-def _resolve_api_key(cli_key):
+def resolve_api_key(cli_key):
     """Resolve API key: CLI arg > env var > config file."""
-    if cli_key:
-        return cli_key
-    env_key = os.environ.get("REPLICATE_API_TOKEN")
-    if env_key:
-        return env_key
-    return _load_config_token()
+    return cli_key or os.environ.get("REPLICATE_API_TOKEN") or _load_config_token()
 
 
 def _encode_image(path):
     """Read an image file and return a data URI string."""
     p = Path(path).expanduser().resolve()
     if not p.is_file():
-        print(json.dumps({"error": True, "message": f"Image file not found: {path}"}))
-        sys.exit(1)
+        _fail(f"Image file not found: {path}")
     mime, _ = mimetypes.guess_type(str(p))
     if not mime or not mime.startswith("image/"):
         mime = "image/png"
-    with open(p, "rb") as f:
-        data = base64.b64encode(f.read()).decode("ascii")
-    return f"data:{mime};base64,{data}"
+    return f"data:{mime};base64,{base64.b64encode(p.read_bytes()).decode('ascii')}"
 
 
 def _api_request(url, api_key, method="GET", body=None):
@@ -94,195 +116,168 @@ def _api_request(url, api_key, method="GET", body=None):
     headers = {
         "Authorization": f"Bearer {api_key}",
         "Content-Type": "application/json",
-        # v3.8.1: send User-Agent to avoid Cloudflare WAF error 1010 if
-        # the image-gen endpoints ever tighten their bot-detection rules.
-        # See _replicate_backend.py for the video-side equivalent.
         "User-Agent": REPLICATE_USER_AGENT,
     }
     data = json.dumps(body).encode("utf-8") if body else None
     req = urllib.request.Request(url, data=data, headers=headers, method=method)
-
     with urllib.request.urlopen(req, timeout=120) as resp:
         return json.loads(resp.read().decode("utf-8"))
 
 
-def create_prediction(prompt, aspect_ratio, resolution, output_format,
-                      image_input_uris, google_search, image_search, api_key):
-    """Create a prediction on Replicate and poll until complete."""
-    url = f"{API_BASE}/{MODEL}/predictions"
-
-    body = {
-        "input": {
-            "prompt": prompt,
-            "aspect_ratio": aspect_ratio,
-            "resolution": resolution,
-            "output_format": output_format,
-            "image_input": image_input_uris,
-            "google_search": google_search,
-            "image_search": image_search,
-        }
-    }
-
-    # --- Submit prediction with retry logic ---
-    max_retries = 3
+def create_prediction(model, inputs, api_key):
+    """Create a prediction on Replicate and poll until it finishes."""
+    url = f"{API_BASE}/{model}/predictions"
     prediction = None
-    for attempt in range(max_retries):
+    for attempt in range(3):
         try:
-            prediction = _api_request(url, api_key, method="POST", body=body)
+            prediction = _api_request(url, api_key, method="POST", body={"input": inputs})
             break
         except urllib.error.HTTPError as e:
             error_body = e.read().decode("utf-8") if e.fp else ""
-            if e.code == 429 and attempt < max_retries - 1:
+            if e.code == 429 and attempt < 2:
                 wait = 2 ** (attempt + 1)
                 print(json.dumps({"retry": True, "attempt": attempt + 1, "wait_seconds": wait, "reason": "rate_limited"}), file=sys.stderr)
                 time.sleep(wait)
                 continue
             if e.code == 422:
-                print(json.dumps({"error": True, "status": 422, "message": f"Invalid input: {error_body}"}))
-                sys.exit(1)
-            print(json.dumps({"error": True, "status": e.code, "message": error_body}))
-            sys.exit(1)
+                _fail(f"Invalid input: {error_body}", status=422)
+            _fail(error_body, status=e.code)
         except urllib.error.URLError as e:
-            print(json.dumps({"error": True, "message": str(e.reason)}))
-            sys.exit(1)
+            _fail(str(e.reason))
 
-    if prediction is None:
-        print(json.dumps({"error": True, "message": "Max retries exceeded"}))
-        sys.exit(1)
-
-    # --- Poll for completion ---
-    poll_url = prediction.get("urls", {}).get("get")
+    poll_url = (prediction or {}).get("urls", {}).get("get")
     if not poll_url:
-        print(json.dumps({"error": True, "message": "No polling URL in prediction response"}))
-        sys.exit(1)
-
+        _fail("No polling URL in prediction response")
     start_time = time.time()
-    while True:
-        elapsed = time.time() - start_time
-        if elapsed > POLL_TIMEOUT:
-            print(json.dumps({"error": True, "message": f"Prediction timed out after {POLL_TIMEOUT} seconds"}))
-            sys.exit(1)
-
+    while time.time() - start_time < POLL_TIMEOUT:
         try:
-            status_resp = _api_request(poll_url, api_key, method="GET")
+            status_resp = _api_request(poll_url, api_key)
         except urllib.error.HTTPError as e:
-            error_body = e.read().decode("utf-8") if e.fp else ""
-            print(json.dumps({"error": True, "status": e.code, "message": f"Poll error: {error_body}"}))
-            sys.exit(1)
-        except urllib.error.URLError as e:
-            print(json.dumps({"error": True, "message": f"Poll error: {e.reason}"}))
-            sys.exit(1)
-
+            if e.code < 500:  # a real error, such as a bad token
+                _fail(f"Poll error: {e.read().decode('utf-8') if e.fp else ''}", status=e.code)
+            time.sleep(2)  # the prediction keeps running (and billing); keep asking
+            continue
+        except OSError:  # network errors and read timeouts: retry until POLL_TIMEOUT
+            time.sleep(2)
+            continue
         status = status_resp.get("status")
         if status == "succeeded":
             return status_resp
-        elif status == "failed":
-            error_msg = status_resp.get("error", "Unknown error")
-            print(json.dumps({"error": True, "message": f"Prediction failed: {error_msg}"}))
-            sys.exit(1)
-        elif status == "canceled":
-            print(json.dumps({"error": True, "message": "Prediction was canceled"}))
-            sys.exit(1)
-
-        # Backoff: poll every 2 seconds
+        if status in ("failed", "canceled", "aborted"):
+            _fail(f"Prediction {status}: {status_resp.get('error') or 'no reason given'}")
         time.sleep(2)
+    _fail(f"Prediction timed out after {POLL_TIMEOUT} seconds: {poll_url}")
 
 
-def download_image(image_url, output_format):
-    """Download the generated image and save it locally."""
+def build_inputs(model, prompt, image_paths=(), aspect_ratio=DEFAULT_RATIO, resolution=DEFAULT_RESOLUTION,
+                 output_format=DEFAULT_FORMAT, transparent=False, thinking=None, max_images=None,
+                 google_search=False, image_search=False):
+    """Map the plugin's flags onto one model's Replicate inputs. Validates first, so a
+    wrong value fails here for free instead of in a paid prediction."""
+    spec = MODELS.get(model)
+    if not spec:
+        _fail(f"Unknown Replicate image model '{model}'. Known: {sorted(MODELS)}")
+    if resolution not in spec["sizes"]:
+        _fail(f"{model} takes resolution {sorted(spec['sizes'])}, not '{resolution}'")
+    if aspect_ratio != "match_input_image" and aspect_ratio not in spec["ratios"]:
+        _fail(f"{model} takes aspect ratio {sorted(spec['ratios'])} or match_input_image, not '{aspect_ratio}'")
+    if output_format not in ("png", "jpg", "jpeg"):
+        _fail(f"Output format must be png or jpg, not '{output_format}'")
+    if len(image_paths) > spec["max_inputs"]:
+        _fail(f"{model} takes at most {spec['max_inputs']} input images")
+    requested = {"transparent": transparent, "thinking": thinking, "max_images": max_images,
+                 "google_search": google_search, "image_search": image_search}
+    unsupported = [FLAG_NAMES[k] for k, v in requested.items() if v and k not in spec["extras"]]
+    if unsupported:
+        _fail(f"{model} does not support {', '.join(unsupported)}")
+
+    inputs = {
+        "prompt": prompt,
+        "image_input": [_encode_image(p) for p in image_paths],
+        "aspect_ratio": aspect_ratio,
+        spec["size"]: resolution,
+        "output_format": "png" if output_format == "png" else spec["jpeg"],
+    }
+    if transparent:
+        inputs["transparent_background"] = True
+    if thinking:
+        inputs["thinking_level"] = thinking
+    if max_images:
+        inputs.update(sequential_image_generation="auto", max_images=max_images)
+    if google_search:
+        inputs["google_search"] = True
+    if image_search:
+        inputs["image_search"] = True
+    return inputs
+
+
+def download_images(output, prefix="banana"):
+    """Save every output URL (a string or a list) under OUTPUT_DIR, named by real format."""
+    urls = [output] if isinstance(output, str) else list(output or [])
+    if not urls or not all(isinstance(u, str) and u.startswith("http") for u in urls):
+        _fail(f"Unexpected output format: {output}")
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
     timestamp = datetime.now().strftime("%Y%m%d_%H%M%S_%f")
-    ext = output_format if output_format in VALID_FORMATS else "png"
-    filename = f"banana_{timestamp}.{ext}"
-    output_path = (OUTPUT_DIR / filename).resolve()
+    paths = []
+    for i, url in enumerate(urls):
+        try:
+            with urllib.request.urlopen(urllib.request.Request(url), timeout=120) as resp:
+                data = resp.read()
+        except OSError as e:  # URLError, HTTPError and timeouts are all OSError
+            # The prediction is already paid for; Replicate keeps the files about an hour.
+            _fail(f"Download failed ({e}). Fetch the outputs by hand: {urls}", saved=paths)
+        suffix = f"_{i}" if len(urls) > 1 else ""
+        path = (OUTPUT_DIR / f"{prefix}_{timestamp}{suffix}{image_ext(data)}").resolve()
+        path.write_bytes(data)
+        paths.append(str(path))
+    return paths
 
-    req = urllib.request.Request(image_url)
-    with urllib.request.urlopen(req, timeout=120) as resp:
-        image_data = resp.read()
 
-    with open(output_path, "wb") as f:
-        f.write(image_data)
+def run(model, prompt, api_key, prefix="banana", **options):
+    """Build, submit, wait and download. Returns the plugin's usual result dict."""
+    inputs = build_inputs(model, prompt, **options)
+    result = create_prediction(model, inputs, api_key)
+    paths = download_images(result.get("output"), prefix)
+    out = {"path": paths[0], "model": model, "aspect_ratio": inputs["aspect_ratio"],
+           "resolution": options.get("resolution", DEFAULT_RESOLUTION), "backend": "replicate"}
+    if len(paths) > 1:
+        out["paths"] = paths
+    return out
 
-    return str(output_path)
+
+def add_common_args(parser, default_ratio):
+    parser.add_argument("--model", default=DEFAULT_MODEL, choices=sorted(MODELS),
+                        help=f"Replicate model (default: {DEFAULT_MODEL})")
+    parser.add_argument("--aspect-ratio", default=default_ratio, help=f"Aspect ratio (default: {default_ratio})")
+    parser.add_argument("--resolution", default=DEFAULT_RESOLUTION,
+                        help="nano-banana-3: 1K-8K; 2.1: 1K-4K; seedream-5-lite: 2K, 3K; seedream-5-pro: 1K, 1.5K, 2K (default: 2K)")
+    parser.add_argument("--output-format", default=DEFAULT_FORMAT, help="png or jpg (default: png)")
+    parser.add_argument("--transparent", action="store_true", help="Transparent PNG (nano-banana-3)")
+    parser.add_argument("--thinking", choices=["minimal", "high"], help="nano-banana-3 only")
+    parser.add_argument("--api-key", default=None, help="Replicate API token (or set REPLICATE_API_TOKEN env)")
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Generate images via Replicate API (google/nano-banana-2.1)")
+    parser = argparse.ArgumentParser(description="Generate images via the Replicate API")
     parser.add_argument("--prompt", required=True, help="Image generation prompt")
-    parser.add_argument("--image-input", action="append", default=None,
-                        help="Path to a reference image (can be repeated, max 14)")
-    parser.add_argument("--aspect-ratio", default=DEFAULT_RATIO,
-                        help=f"Aspect ratio (default: {DEFAULT_RATIO})")
-    parser.add_argument("--resolution", default=DEFAULT_RESOLUTION,
-                        help=f"Resolution: 1K, 2K, 4K (default: {DEFAULT_RESOLUTION})")
-    parser.add_argument("--output-format", default=DEFAULT_FORMAT,
-                        help=f"Output format: jpg, png, webp (default: {DEFAULT_FORMAT})")
-    parser.add_argument("--google-search", action="store_true",
-                        help="Enable Google Web Search grounding")
-    parser.add_argument("--image-search", action="store_true",
-                        help="Enable Google Image Search grounding")
-    parser.add_argument("--api-key", default=None,
-                        help="Replicate API token (or set REPLICATE_API_TOKEN env)")
-
+    parser.add_argument("--image-input", action="append", default=[],
+                        help="Path to a reference image (repeat for more)")
+    add_common_args(parser, DEFAULT_RATIO)
+    parser.add_argument("--max-images", type=int, choices=range(1, 16), metavar="1-15",
+                        help="seedream-5-lite: a matching set of up to 15 images in one call")
+    parser.add_argument("--google-search", action="store_true", help="Web search grounding (nano-banana-2.1)")
+    parser.add_argument("--image-search", action="store_true", help="Image search grounding (nano-banana-2.1)")
     args = parser.parse_args()
 
-    # Validate arguments
-    if args.aspect_ratio not in VALID_RATIOS:
-        print(json.dumps({"error": True, "message": f"Invalid aspect ratio '{args.aspect_ratio}'. Valid: {sorted(VALID_RATIOS)}"}))
-        sys.exit(1)
-
-    if args.resolution not in VALID_RESOLUTIONS:
-        print(json.dumps({"error": True, "message": f"Invalid resolution '{args.resolution}'. Valid: {sorted(VALID_RESOLUTIONS)}"}))
-        sys.exit(1)
-
-    if args.output_format not in VALID_FORMATS:
-        print(json.dumps({"error": True, "message": f"Invalid output format '{args.output_format}'. Valid: {sorted(VALID_FORMATS)}"}))
-        sys.exit(1)
-
-    image_inputs = args.image_input or []
-    if len(image_inputs) > MAX_IMAGE_INPUTS:
-        print(json.dumps({"error": True, "message": f"Too many image inputs ({len(image_inputs)}). Maximum is {MAX_IMAGE_INPUTS}."}))
-        sys.exit(1)
-
-    api_key = _resolve_api_key(args.api_key)
+    api_key = resolve_api_key(args.api_key)
     if not api_key:
-        print(json.dumps({"error": True, "message": "No API key. Set REPLICATE_API_TOKEN env or pass --api-key"}))
-        sys.exit(1)
-
-    # Encode reference images as data URIs
-    image_input_uris = [_encode_image(p) for p in image_inputs]
-
-    # Create prediction and wait for result
-    result = create_prediction(
-        prompt=args.prompt,
-        aspect_ratio=args.aspect_ratio,
-        resolution=args.resolution,
-        output_format=args.output_format,
-        image_input_uris=image_input_uris,
-        google_search=args.google_search,
-        image_search=args.image_search,
-        api_key=api_key,
-    )
-
-    # Download generated image
-    output_url = result.get("output")
-    # nano-banana-2.1 returns a one-item list of URLs; older models returned a string
-    if isinstance(output_url, list) and output_url:
-        output_url = output_url[0]
-    if not output_url or not isinstance(output_url, str):
-        print(json.dumps({"error": True, "message": f"Unexpected output format: {output_url}"}))
-        sys.exit(1)
-
-    saved_path = download_image(output_url, args.output_format)
-
-    # Print result JSON to stdout
-    print(json.dumps({
-        "path": saved_path,
-        "model": MODEL,
-        "aspect_ratio": args.aspect_ratio,
-        "resolution": args.resolution,
-        "backend": "replicate",
-    }, indent=2))
+        _fail("No API key. Set REPLICATE_API_TOKEN env or pass --api-key")
+    result = run(args.model, args.prompt, api_key, image_paths=args.image_input,
+                 aspect_ratio=args.aspect_ratio, resolution=args.resolution,
+                 output_format=args.output_format, transparent=args.transparent,
+                 thinking=args.thinking, max_images=args.max_images,
+                 google_search=args.google_search, image_search=args.image_search)
+    print(json.dumps(result, indent=2))
 
 
 if __name__ == "__main__":
