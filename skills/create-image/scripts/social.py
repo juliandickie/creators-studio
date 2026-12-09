@@ -2,8 +2,10 @@
 """Creators Studio -- Social Media Multi-Platform Image Generator (v4.1.2+)
 
 Generate images optimized for 87 placements across 16 social media platforms
-from a single prompt. Groups placements by aspect ratio to avoid duplicate API
-calls, generates at 4K, and crops to exact platform pixels via
+from a single prompt. v4.12.0: on gemini-nano-banana-3 (the default) placements
+of the same shape share one call, rendered at that exact shape and at least the
+2K tier, then downscaled with no crop. Other models group by Gemini's 14 ratios,
+generate at 4K and crop to exact platform pixels. Resizing runs through
 resize_for_platform() (ImageMagick preferred, sips+cwebp fallback).
 
 Uses only Python stdlib (no pip dependencies). All aspect ratios drawn from
@@ -37,8 +39,11 @@ from pathlib import Path
 
 from generate import image_ext  # noqa: E402  (sibling script)
 
-DEFAULT_MODEL = "gemini-nano-banana-2.1"
-DEFAULT_RESOLUTION = "4K"
+DEFAULT_MODEL = "gemini-nano-banana-3"
+DEFAULT_RESOLUTION = "4K"  # ratio path only (models without exact sizes)
+EXACT_SIZE_MODELS = {"gemini-nano-banana-3"}  # render "<width>x<height>" directly
+SHAPE_TOLERANCE = 0.03  # placements within 3% of a shape share one call; the rest is a tiny crop
+MIN_GEN_AREA = 2048 * 2048  # render each shape at no less than the 2K tier, then downscale
 OUTPUT_DIR = Path.home() / "Documents" / "creators_generated"
 API_BASE = "https://generativelanguage.googleapis.com/v1beta/models"
 
@@ -307,6 +312,30 @@ def group_by_ratio(platform_keys):
     return groups
 
 
+def group_by_shape(platform_keys):
+    """v4.12.0: group placements whose width/height ratio is within SHAPE_TOLERANCE
+    of the group's largest placement. Returns lists of keys, largest first."""
+    groups = []
+    by_area = sorted(platform_keys, key=lambda k: -PLATFORMS[k]["pixels"][0] * PLATFORMS[k]["pixels"][1])
+    for key in by_area:
+        w, h = PLATFORMS[key]["pixels"]
+        for group in groups:
+            gw, gh = PLATFORMS[group[0]]["pixels"]
+            if abs((w / h) / (gw / gh) - 1) <= SHAPE_TOLERANCE:
+                group.append(key)
+                break
+        else:
+            groups.append([key])
+    return groups
+
+
+def generation_size(width, height):
+    """Exact WIDTHxHEIGHT of this shape at no less than the 2K tier, so every
+    placement in the group is a downscale."""
+    scale = max(1.0, (MIN_GEN_AREA / (width * height)) ** 0.5)
+    return f"{int(width * scale)}x{int(height * scale)}"
+
+
 # ---------------------------------------------------------------------------
 # Image generation
 # ---------------------------------------------------------------------------
@@ -323,10 +352,8 @@ def generate_image(prompt, model, aspect_ratio, resolution, api_key, image_only=
         "contents": [{"parts": [{"text": prompt}]}],
         "generationConfig": {
             "responseModalities": modalities,
-            "imageConfig": {
-                "aspectRatio": aspect_ratio,
-                "imageSize": resolution,
-            },
+            # An exact "<width>x<height>" size carries its own shape, so no ratio.
+            "imageConfig": {k: v for k, v in {"aspectRatio": aspect_ratio, "imageSize": resolution}.items() if v},
         },
     }
 
@@ -557,28 +584,31 @@ def cmd_generate(args):
     output_dir = Path(args.output).resolve() if args.output else OUTPUT_DIR / f"social_{timestamp}"
     output_dir.mkdir(parents=True, exist_ok=True)
 
-    # Group platforms by ratio to minimize API calls
-    ratio_groups = group_by_ratio(platform_keys)
+    # One call per shape (exact-size models) or per Gemini ratio (others).
+    if model in EXACT_SIZE_MODELS:
+        jobs = [(None, generation_size(*PLATFORMS[g[0]]["pixels"]), g) for g in group_by_shape(platform_keys)]
+    else:
+        jobs = [(ratio, DEFAULT_RESOLUTION, keys) for ratio, keys in sorted(group_by_ratio(platform_keys).items())]
 
-    print(f"Generating for {len(platform_keys)} platform(s) across {len(ratio_groups)} unique ratio(s)...")
+    print(f"Generating for {len(platform_keys)} platform(s) in {len(jobs)} call(s)...")
     print(f"  Model: {model}")
     print(f"  Mode: {'Image Only (text suppressed)' if image_only else 'Complete (text allowed - default in v4.1.2+)'}")
     print(f"  Output: {output_dir}")
     print()
 
     results = []
-    generated_originals = {}  # ratio -> path to original file
+    generated_originals = {}  # ratio or exact size -> path to original file
 
-    for ratio_idx, (ratio, keys) in enumerate(sorted(ratio_groups.items())):
-        gen_w, gen_h = RATIO_4K_SIZES.get(ratio, (4096, 4096))
+    for ratio_idx, (ratio, size, keys) in enumerate(jobs):
+        label = ratio or size
         platform_names = ", ".join(PLATFORMS[k]["name"] for k in keys)
-        print(f"  [{ratio_idx + 1}/{len(ratio_groups)}] Generating {ratio} ({gen_w}x{gen_h}) for: {platform_names}...", end=" ", flush=True)
+        print(f"  [{ratio_idx + 1}/{len(jobs)}] Generating {ratio or ''} {size} for: {platform_names}...", end=" ", flush=True)
 
         image_data, error = generate_image(
             prompt=effective_prompt,
             model=model,
             aspect_ratio=ratio,
-            resolution=DEFAULT_RESOLUTION,
+            resolution=size,
             api_key=api_key,
             image_only=image_only,
         )
@@ -590,12 +620,12 @@ def cmd_generate(args):
             continue
 
         # Save original (uncropped)
-        safe_ratio = ratio.replace(":", "x")
-        original_filename = f"original_{safe_ratio}_{timestamp}{image_ext(image_data)}"
+        safe_label = label.replace(":", "x")
+        original_filename = f"original_{safe_label}_{timestamp}{image_ext(image_data)}"
         original_path = output_dir / original_filename
         with open(original_path, "wb") as f:
             f.write(image_data)
-        generated_originals[ratio] = str(original_path)
+        generated_originals[label] = str(original_path)
         print("OK")
 
         # Resize + crop for each platform in this ratio group
@@ -621,7 +651,7 @@ def cmd_generate(args):
                 "platform": k,
                 "name": spec["name"],
                 "pixels": f"{target_w}x{target_h}",
-                "ratio": ratio,
+                "ratio": label,
                 "original": str(original_path),
                 "cropped": sizing.get("output_path", str(cropped_path)),
                 "success": sizing["success"],
@@ -633,7 +663,7 @@ def cmd_generate(args):
             })
 
         # Brief pause between ratio groups to avoid rate limits
-        if ratio_idx < len(ratio_groups) - 1:
+        if ratio_idx < len(jobs) - 1:
             time.sleep(1)
 
     # Summary
@@ -644,7 +674,7 @@ def cmd_generate(args):
     print(f"Done! {succeeded}/{len(platform_keys)} platform images generated.")
     if failed:
         print(f"  {failed} failed -- check errors above.")
-    print(f"  API calls made: {len(ratio_groups)} (one per unique ratio)")
+    print(f"  API calls made: {len(jobs)}")
     print(f"  Output: {output_dir}")
 
     # Write summary JSON
@@ -656,7 +686,7 @@ def cmd_generate(args):
         "total_platforms": len(platform_keys),
         "succeeded": succeeded,
         "failed": failed,
-        "api_calls": len(ratio_groups),
+        "api_calls": len(jobs),
         "originals": generated_originals,
         "platforms": results,
     }
@@ -670,7 +700,7 @@ def cmd_generate(args):
         "total": len(platform_keys),
         "succeeded": succeeded,
         "failed": failed,
-        "api_calls": len(ratio_groups),
+        "api_calls": len(jobs),
         "output_dir": str(output_dir),
         "summary": str(summary_path),
     }))
@@ -738,8 +768,8 @@ def _print_platform_info(key):
     print(f"  {key}:")
     print(f"    Name:          {spec['name']}")
     print(f"    Pixels:        {w}x{h}")
-    print(f"    Ratio:         {spec['ratio']}")
-    print(f"    Generate at:   {gen_w}x{gen_h} (4K)")
+    print(f"    Generate at:   {generation_size(w, h)} on {DEFAULT_MODEL} (exact shape, no crop)")
+    print(f"    Other models:  {spec['ratio']} at {gen_w}x{gen_h} (4K), then cropped")
     print(f"    Notes:         {spec['notes']}")
     print()
 

@@ -31,6 +31,10 @@ Most social placements are finished assets that need text. Claude's prompt engin
 
 ## Generation Strategy
 
+**Nano Banana 3 (the default model, v4.12.0):** `social.py` groups placements whose width-to-height ratio is within 3% of each other, renders each group once at its exact shape (`WIDTHxHEIGHT`, at least the 2K tier), and downscales to every placement in the group with no crop. A group needs one API call, however odd its shape. The per-placement "generation ratio" and "trim" notes in the tables below describe the path for other models only. Check the sizes a run will use with `social.py info <key>`.
+
+**Other models:** the three steps below still apply.
+
 1. **Generate at the nearest Gemini-supported aspect ratio at 4K**. The `ratio` column below - 14 ratios supported by Nano Banana 2: `1:1, 2:3, 3:2, 3:4, 4:3, 4:5, 5:4, 9:16, 16:9, 21:9, 1:4, 4:1, 1:8, 8:1`.
 2. **Inspect → resize → crop** via `resize_for_platform()`. Source dims checked, scaled to match target ratio, cropped to exact spec.
 3. **Tool fallback chain**: ImageMagick (preferred) → sips (same-ratio cases) → structured missing-tool warning.

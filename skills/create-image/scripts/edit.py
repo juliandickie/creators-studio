@@ -5,104 +5,120 @@ Edit images via Gemini REST API when MCP is unavailable.
 Uses only Python stdlib (no pip dependencies).
 
 Usage:
-    edit.py --image path/to/image.png --prompt "remove the background"
-            [--model MODEL] [--api-key KEY]
+    edit.py --image path/to/image.png --prompt "make the sky stormy"
+            [--image more.png ...] [--model MODEL] [--api-key KEY]
+            [--resolution 2K] [--aspect-ratio 4:3] [--thinking LEVEL]
+            [--background transparent] [--format png] [--mask mask.png]
+    edit.py --image photo.jpg --cutout "the espresso cup" "the spoon"
+    edit.py --image photo.jpg --layers "the espresso cup and saucer" "the spoon"
+    edit.py --image photo.jpg --task upscale --resolution 4K
+    edit.py --image logo.png --task svg --prompt "rebuild this logo as clean vectors"
+
+v4.12.0: one request path. edit_image() hands its images to
+generate.generate_image(), which builds every request and saves every image
+part in the reply. The cutout, layers, mask, upscale and svg options need
+gemini-nano-banana-3; other models reject them with a free HTTP 400.
 """
 
 import argparse
-import base64
 import json
 import sys
-from datetime import datetime
 from pathlib import Path
 
-from generate import image_ext, post_gemini, resolve_api_key  # noqa: E402  (sibling script)
-
-DEFAULT_MODEL = "gemini-nano-banana-2.1"
-OUTPUT_DIR = Path.home() / "Documents" / "creators_generated"
+from generate import (BACKGROUNDS, DEFAULT_MODEL, OUTPUT_FORMATS, TASKS,  # noqa: E402  (sibling script)
+                      VALID_RATIOS, generate_image, image_size, resolve_api_key, valid_resolution)
 
 
-def edit_image(image_path, prompt, model, api_key):
-    """Call Gemini API to edit an image."""
-    image_path = Path(image_path).resolve()
-    if not image_path.exists():
-        print(json.dumps({"error": True, "message": f"Image not found: {image_path}"}))
-        sys.exit(1)
+def cutout_prompt(objects):
+    """Google's object-segmentation wording: one transparent PNG per object."""
+    if len(objects) == 1:
+        return f"Cut out only {objects[0]}, keeping its fine edges. Remove everything else."
+    listed = "; ".join(f"({i}) {o}" for i, o in enumerate(objects, 1))
+    return (f"Extract these {len(objects)} objects from this image as {len(objects)} separate images, "
+            f"in this order, each isolated on a transparent background: {listed}.")
 
-    # Read and encode image
-    with open(image_path, "rb") as f:
-        image_b64 = base64.b64encode(f.read()).decode("utf-8")
 
-    # Determine MIME type
-    suffix = image_path.suffix.lower()
-    mime_types = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg",
-                  ".webp": "image/webp", ".gif": "image/gif"}
-    mime_type = mime_types.get(suffix, "image/png")
+def layers_prompt(layers):
+    """Google's layer-decomposition wording: an inpainted background, then one
+    full-canvas transparent layer per named element at its original position."""
+    named = ", ".join(f"({i}) {name} isolated at its exact original position and size on a "
+                      f"transparent background" for i, name in enumerate(layers, 2))
+    return (f"Decompose this image into {len(layers) + 1} separate full-canvas registered layers, "
+            "keeping every element at its EXACT original pixel coordinates and scale (do not "
+            "re-center, enlarge, or crop any layer): (1) the clean, fully inpainted background "
+            f"with {', '.join(layers)} removed, {named}.")
 
-    body = {
-        "contents": [
-            {
-                "parts": [
-                    {"text": prompt},
-                    {"inlineData": {"mimeType": mime_type, "data": image_b64}},
-                ]
-            }
-        ],
-        "generationConfig": {
-            "responseModalities": ["TEXT", "IMAGE"],
-        },
-    }
 
-    result = post_gemini(model, api_key, body)
+LAYER_MAX_AREA = 2048 * 2048  # the 2K billing tier; Google bills each layer by output area
 
-    # Extract image from response
-    candidates = result.get("candidates", [])
-    if not candidates:
-        finish_reason = result.get("promptFeedback", {}).get("blockReason", "UNKNOWN")
-        print(json.dumps({"error": True, "message": f"No candidates returned. Reason: {finish_reason}"}))
-        sys.exit(1)
 
-    parts = candidates[0].get("content", {}).get("parts", [])
-    image_data = None
-    text_response = ""
+def layer_size(image_path, resolution=None):
+    """Layers must line up with the source, so ask for its exact shape. Sources
+    above the 2K tier are scaled down to fit it (same shape), because every
+    layer is billed by area: a 24 MP photo would bill each layer at 8K."""
+    if resolution:
+        return resolution
+    size = image_size(Path(image_path).expanduser().read_bytes())
+    if not size:
+        return None
+    width, height = size
+    scale = min(1.0, (LAYER_MAX_AREA / (width * height)) ** 0.5)
+    return f"{int(width * scale)}x{int(height * scale)}"  # round down: never cross into the next tier
 
-    for part in parts:
-        if "inlineData" in part:
-            image_data = part["inlineData"]["data"]
-        elif "text" in part:
-            text_response = part["text"]
 
-    if not image_data:
-        finish_reason = candidates[0].get("finishReason", "UNKNOWN")
-        print(json.dumps({"error": True, "message": f"No image in response. finishReason: {finish_reason}"}))
-        sys.exit(1)
+def edit_image(image_path, prompt, model, api_key, extra_images=None, aspect_ratio=None,
+               resolution=None, **options):
+    """Edit one image (plus up to 13 extra reference images) with a text instruction.
 
-    # Save image
-    OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
-    timestamp = datetime.now().strftime("%Y%m%d_%H%M%S_%f")
-    image_bytes = base64.b64decode(image_data)
-    filename = f"banana_edit_{timestamp}{image_ext(image_bytes)}"
-    output_path = (OUTPUT_DIR / filename).resolve()
-
-    with open(output_path, "wb") as f:
-        f.write(image_bytes)
-
-    return {
-        "path": str(output_path),
-        "model": model,
-        "source": str(image_path),
-        "text": text_response,
-    }
+    `options` go straight to generate_image: thinking_level, background,
+    output_format, task, mask. With no aspect_ratio the model matches the input.
+    """
+    images = [str(Path(p).expanduser().resolve()) for p in [image_path] + list(extra_images or [])]
+    result = generate_image(prompt, model, aspect_ratio, resolution, api_key,
+                            reference_images=images, prefix="banana_edit", **options)
+    result["source"] = images[0]
+    return result
 
 
 def main():
     parser = argparse.ArgumentParser(description="Edit images via Gemini REST API")
-    parser.add_argument("--image", required=True, help="Path to input image")
-    parser.add_argument("--prompt", required=True, help="Edit instruction")
+    parser.add_argument("--image", required=True, action="append",
+                        help="Input image; repeat for extra references (the first is the one edited)")
+    what = parser.add_mutually_exclusive_group()
+    what.add_argument("--prompt", help="Edit instruction")
+    what.add_argument("--cutout", nargs="+", metavar="OBJECT",
+                      help="Cut these objects out onto transparent PNGs, one file per object")
+    what.add_argument("--layers", nargs="+", metavar="ELEMENT",
+                      help="Split into a clean background plus one transparent layer per element")
     parser.add_argument("--model", default=DEFAULT_MODEL, help=f"Model ID (default: {DEFAULT_MODEL})")
     parser.add_argument("--api-key", default=None, help="Google AI API key (or set GOOGLE_AI_API_KEY env)")
-
+    parser.add_argument("--resolution", default=None, help="1K, 2K, 4K, 8K or WIDTHxHEIGHT (default: the model's own)")
+    parser.add_argument("--aspect-ratio", default=None, help="Output ratio (default: match the input image)")
+    parser.add_argument("--thinking", default=None, choices=["minimal", "medium", "high"],
+                        help="Thinking level; high helps dense layer splits")
+    parser.add_argument("--background", default=None, choices=BACKGROUNDS)
+    parser.add_argument("--format", dest="output_format", default=None, choices=sorted(OUTPUT_FORMATS))
+    parser.add_argument("--mask", default=None,
+                        help="Binary PNG the size of the image: only white areas may change")
+    parser.add_argument("--task", default=None, choices=sorted(TASKS),
+                        help="upscale: images only, no prompt (8K needs a 2K or larger input); svg: layered SVG")
     args = parser.parse_args()
+
+    prompt, background, output_format = args.prompt, args.background, args.output_format
+    if args.cutout:
+        prompt, background = cutout_prompt(args.cutout), background or "transparent"
+    elif args.layers:
+        # Layer 0 must stay opaque, so no background; PNG keeps it lossless too.
+        prompt, output_format = layers_prompt(args.layers), output_format or "png"
+        args.resolution = layer_size(args.image[0], args.resolution)
+    if args.task == "upscale" and prompt:
+        parser.error("--task upscale takes images only; Google rejects a prompt with HTTP 400")
+    if not prompt and args.task != "upscale":
+        parser.error("one of --prompt, --cutout or --layers is required")
+    if args.aspect_ratio and args.aspect_ratio not in VALID_RATIOS:
+        parser.error(f"invalid --aspect-ratio; valid: {sorted(VALID_RATIOS)}")
+    if args.resolution and not valid_resolution(args.resolution):
+        parser.error("invalid --resolution; use 1K, 2K, 4K, 8K or WIDTHxHEIGHT")
 
     api_key = resolve_api_key(args.api_key)
     if not api_key:
@@ -110,10 +126,18 @@ def main():
         sys.exit(1)
 
     result = edit_image(
-        image_path=args.image,
-        prompt=args.prompt,
+        image_path=args.image[0],
+        extra_images=args.image[1:],
+        prompt=prompt,
         model=args.model,
         api_key=api_key,
+        aspect_ratio=args.aspect_ratio,
+        resolution=args.resolution,
+        thinking_level=args.thinking,
+        background=background,
+        output_format=output_format,
+        mask=args.mask,
+        task=args.task,
     )
     print(json.dumps(result, indent=2))
 

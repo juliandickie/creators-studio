@@ -2,7 +2,7 @@
 
 **Underlying model:** `gemini-3.1-flash-image` (GA). The `gemini-3.1-flash-image-preview` id was shut down by Google on 2026-06-25.
 
-**Not the default since v4.11.0.** The image default is `nano-banana-2.1` (see `references/models/nano-banana-2.1.md`), which is about half the price. Keep this entry for `512` output, the one size 2.1 lacks.
+**Not the default since v4.11.0.** The image default is `nano-banana-3` since v4.12.0 (`nano-banana-2.1` from v4.11.0; see `references/models/nano-banana-3.md`), which is about half the price. Keep this entry for `512` output, the one size they lack.
 
 **Hosting providers:**
 

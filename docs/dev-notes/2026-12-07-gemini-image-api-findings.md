@@ -1,5 +1,7 @@
 # Gemini image API findings, 2026-12-07
 
+**Correction (2026-12-09):** PNG output is possible through `generationConfig.responseFormat.image.mimeType: IMAGE_PNG`. The "Output format" finding below only covers fields inside `imageConfig`. See [2026-12-09-nano-banana-3-and-seedream-5-findings.md](2026-12-09-nano-banana-3-and-seedream-5-findings.md).
+
 Live probes against the Gemini API (`generativelanguage.googleapis.com/v1beta`, `generateContent`) and Replicate while moving the plugin to Nano Banana 2.1 (v4.11.0 and v4.11.1). Each finding says how it was tested. A 400 for an unknown field or bad value costs nothing. An accepted image request costs one image.
 
 ## Models

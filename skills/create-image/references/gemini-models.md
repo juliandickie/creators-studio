@@ -1,17 +1,36 @@
 # Gemini Image Generation Models
 
-> Last updated: 2026-12-07
+> Last updated: 2026-12-09 (v4.12.0, Nano Banana 3 became the default)
 > Checked against Google's models page (https://ai.google.dev/gemini-api/docs/models)
-> and deprecations page (https://ai.google.dev/gemini-api/docs/deprecations) on 2026-12-07.
+> and deprecations page (https://ai.google.dev/gemini-api/docs/deprecations) on 2026-12-07,
+> and against live API probes on 2026-12-09 (`docs/dev-notes/2026-12-09-nano-banana-3-and-seedream-5-findings.md`).
 
 ## Available Models
 
-### gemini-nano-banana-2.1 - Nano Banana 2.1 (DEFAULT)
+### gemini-nano-banana-3 - Nano Banana 3 (DEFAULT)
+| Property | Value |
+|----------|-------|
+| **Model ID** | `gemini-nano-banana-3` |
+| **Tier** | Nano Banana 3 (Flash) |
+| **Status** | GA since 2026-12-08, no preview id, no shutdown date. **Default in every script and MCP tool.** Google lists it as the replacement for `gemini-3.1-flash-image`, not for 2.1 |
+| **Aspect Ratios** | All 14 ratios, including 1:4, 4:1, 1:8, 8:1 |
+| **Resolutions** | `1K`, `2K`, `4K`, `8K`, or an exact `WIDTHxHEIGHT`. **No `512`** (free HTTP 400) |
+| **Reference Images** | Up to 14 (up to 4 characters, up to 10 objects) |
+| **Thinking Levels** | `minimal`, `medium` (default), `high`. `low` is a free HTTP 400 |
+| **New in 3** | Transparent backgrounds (`background`), PNG output (`responseFormat`), 8K and exact sizes, `upscale` task, layered SVG task, hard mask editing, prompt-driven cutouts and layer splits, depth, segmentation and surface-normal maps |
+| **Also works** | Google Search grounding (`tools: [{googleSearch: {}}]`) |
+| **Free Tier** | None. Paid tier only |
+| **Cost** | $0.0336 (1K), $0.0504 (2K), $0.113 (4K), $0.3402 (8K) per image. Same as 2.1 up to 4K |
+| **Best For** | Everything. Use 2.1 only when you want its exact earlier behavior |
+
+Every feature in the table was verified live on 2026-12-09. Details and test results are in the dev note above.
+
+### gemini-nano-banana-2.1 - Nano Banana 2.1 (former default, still selectable)
 | Property | Value |
 |----------|-------|
 | **Model ID** | `gemini-nano-banana-2.1` |
 | **Tier** | Nano Banana 2.1 (Flash) |
-| **Status** | GA, released 2026-10-06, no shutdown date. **Default in every script.** |
+| **Status** | GA, released 2026-10-06, no shutdown date. Default from v4.11.0 to v4.11.x; since v4.12.0 an alternative at the same price |
 | **Speed** | Fast |
 | **Aspect Ratios** | All 14 ratios, including 1:4, 4:1, 1:8, 8:1 |
 | **Resolutions** | `1K`, `2K`, `4K`. **No `512`** (the API returns HTTP 400 "Image size 512 is not supported for this model") |
@@ -20,7 +39,7 @@
 | **Features** | Google Web and Image Search grounding, thinking levels `minimal`, `medium` (default), `high` |
 | **Free Tier** | None. Paid tier only |
 | **Cost** | $0.0336 (1K), $0.0504 (2K), $0.113 (4K) per image |
-| **Best For** | All standard generation and editing |
+| **Best For** | Standard generation and editing when you do not need transparency, 8K, exact sizes or the image tasks. Rejects `background`, 8K, exact sizes, `task` and mask editing with a free HTTP 400 |
 
 Verified live on 2026-12-07 through `generate.py` (2K, 4:3, returned 2400x1792 with correctly spelled product text).
 
@@ -28,12 +47,12 @@ Verified live on 2026-12-07 through `generate.py` (2K, 4:3, returned 2400x1792 w
 | Property | Value |
 |----------|-------|
 | **Model ID** | `gemini-3.1-flash-image` (the GA id of the old `-preview`) |
-| **Status** | GA, no shutdown date. Google recommends 2.1 for new work |
+| **Status** | GA, no shutdown date. Google lists Nano Banana 3 as its replacement |
 | **Resolutions** | `512`, `1K`, `2K`, `4K`. The only current model with `512` |
 | **Thinking Levels** | `minimal` (default), `high` |
 | **Free Tier** | None |
 | **Cost** | $0.045 (512), $0.067 (1K), $0.101 (2K), $0.151 (4K) per image |
-| **Best For** | Nothing by default. It costs about twice as much as 2.1, and even its 512 tier costs more than 2.1 at 1K |
+| **Best For** | Nothing by default. It costs about twice as much as Nano Banana 3, and even its 512 tier costs more than Nano Banana 3 at 1K |
 
 ### gemini-3.1-flash-lite-image - Nano Banana 2 Lite (budget and speed)
 | Property | Value |
@@ -45,14 +64,14 @@ Verified live on 2026-12-07 through `generate.py` (2K, 4:3, returned 2400x1792 w
 | **Input Tokens** | 65,536 |
 | **Features** | Thinking levels `minimal` (default), `high`. **No search grounding** |
 | **Limits** | Not tuned for multiple reference images or multi-turn sequential editing |
-| **Cost** | $0.0336 per 1K image (same per-image price as 2.1 at 1K; cheaper input tokens) |
+| **Cost** | $0.0336 per 1K image (same per-image price as Nano Banana 3 at 1K; cheaper input tokens) |
 | **Best For** | High-volume 1K drafts where speed matters more than quality |
 
 ### gemini-2.5-flash-image - Nano Banana (original), RETIRING
 Shuts down 2027-03-15. Google's replacement is `gemini-3.1-flash-lite-image`. Still callable until then, but no script pins it any more. 1K only, 10 aspect ratios (no 1:4, 4:1, 1:8, 8:1).
 
 ### gemini-3-pro-image - Nano Banana Pro
-GA since 2026-05-28, no shutdown date. Not wired into this plugin and not tested here. Pass `--model gemini-3-pro-image` to try it; cost tracking falls back to Nano Banana 2.1 pricing for it.
+GA since 2026-05-28, no shutdown date. Not wired into this plugin and not tested here. Pass `--model gemini-3-pro-image` to try it; cost tracking falls back to Nano Banana 3 pricing for it.
 
 ## Shut Down - DO NOT USE
 
@@ -65,18 +84,19 @@ GA since 2026-05-28, no shutdown date. Not wired into this plugin and not tested
 
 **Note:** A live call to `gemini-3.1-flash-image-preview` on 2026-12-07 still returned an image, so Google has not yet turned the endpoint off. It can stop at any time. An earlier version of this file said `gemini-3-pro-image-preview` shut down on 2026-03-09; that date belongs to the text model `gemini-3-pro-preview`.
 
-**MCP server:** since v4.11.0 the plugin ships its own image server (`scripts/mcp_server.py`), which uses `gemini-nano-banana-2.1` by default and accepts any model id. It replaced `@ycse/nanobanana-mcp` 1.1.1, which can only call the two shut-down preview ids. See `mcp-tools.md`.
+**MCP server:** since v4.11.0 the plugin ships its own image server (`scripts/mcp_server.py`), which uses `gemini-nano-banana-3` by default (v4.12.0; it was `gemini-nano-banana-2.1` before) and accepts any model id. It replaced `@ycse/nanobanana-mcp` 1.1.1, which can only call the two shut-down preview ids. See `mcp-tools.md`.
 
 ## Domain-to-Model Routing
 
 | Domain Mode | Recommended Model | Reason |
 |---|---|---|
-| Cinema, Landscape, Abstract | Nano Banana 2.1 | Thinking mode improves complex compositions |
-| Product, Portrait | Nano Banana 2.1 | 2K/4K resolution for fidelity |
-| UI, Infographic | Nano Banana 2.1 | Search grounding for factual diagrams, improved infographic layout |
-| Logo | Nano Banana 2.1 | Improved text rendering |
-| Editorial | Nano Banana 2.1 | Default |
-| High-volume 1K drafts | Nano Banana 2 Lite | Fastest; same per-image price as 2.1 at 1K |
+| Cinema, Landscape, Abstract | Nano Banana 3 | Thinking mode improves complex compositions |
+| Product, Portrait | Nano Banana 3 | 2K/4K/8K resolution for fidelity; transparent product shots |
+| UI, Infographic | Nano Banana 3 | Search grounding for factual diagrams, improved infographic layout |
+| Logo | Nano Banana 3 | Text rendering; `svg` task for an editable vector |
+| Editorial | Nano Banana 3 | Default |
+| Transparent assets, cutouts, layers, masks, upscale | Nano Banana 3 only | The other Gemini models reject these requests |
+| High-volume 1K drafts | Nano Banana 2 Lite | Fastest; same per-image price as Nano Banana 3 at 1K |
 
 ## Resolution Defaults by Domain
 
@@ -85,12 +105,14 @@ GA since 2026-05-28, no shutdown date. Not wired into this plugin and not tested
 | Portrait, Product, Logo | `2K` | Fine detail and text fidelity |
 | Cinema, Landscape | `2K` + widescreen ratio | Atmospheric depth at larger canvas |
 | UI, Infographic | `1K` | Structured output doesn't benefit from 4K |
-| Quick draft / preview | `1K` | Cheapest tier on 2.1 ($0.0336). `512` is no longer worth it |
-| Print / high fidelity | `4K` | Maximum resolution for physical output |
+| Quick draft / preview | `1K` (`thinking: minimal`) | Cheapest tier ($0.0336). `512` is no longer worth it |
+| Print / high fidelity | `4K` | High resolution for physical output |
+| Large format | `8K` | About 10 times the 1K price ($0.3402), about 45 s, files near 40 MB |
+| Fixed pixel deliverable | exact `WIDTHxHEIGHT` | Nano Banana 3 renders that size directly, so nothing is cropped |
 
 ## Aspect Ratios
 
-All 14 ratios work on Nano Banana 2.1, Nano Banana 2 and Nano Banana 2 Lite. `gemini-2.5-flash-image` supports only the first 10.
+All 14 ratios work on Nano Banana 3, 2.1, 2 and 2 Lite. `gemini-2.5-flash-image` supports only the first 10.
 
 | Ratio | Orientation | Use Cases |
 |-------|-------------|-----------|
@@ -117,19 +139,54 @@ Control output resolution with the `imageSize` parameter. Note the **UPPERCASE**
 
 | `imageSize` Value | Model Availability | Use Case |
 |-------------------|-------------------|----------|
-| `512` | Nano Banana 2 (`gemini-3.1-flash-image`) only | Rarely worth it; costs more than 2.1 at 1K |
+| `512` | Nano Banana 2 (`gemini-3.1-flash-image`) only | Rarely worth it; costs more than Nano Banana 3 at 1K |
 | `1K` | All models | Standard web use, social media, drafts |
-| `2K` | Nano Banana 2.1, Nano Banana 2 | Quality assets, detailed work |
-| `4K` | Nano Banana 2.1, Nano Banana 2 | Print production, hero images, final assets |
+| `2K` | Nano Banana 3, 2.1, 2 | Quality assets, detailed work |
+| `4K` | Nano Banana 3, 2.1, 2 | Print production, hero images, final assets |
+| `8K` | Nano Banana 3 only | Large format. Others return a free HTTP 400 |
+| `WIDTHxHEIGHT` | Nano Banana 3 only | Exact pixels, for example `1080x1350` |
 
 **Notes:**
-- Actual pixel dimensions depend on aspect ratio (for example, 4K at 16:9 = 5504x3072)
+- Actual pixel dimensions depend on aspect ratio (for example, 4K at 16:9 = 5440x3060 on Nano Banana 3)
+- **Never hard-code pixel sizes across hosts.** A 16:9 request at 8K returned 10880x6120 on Google's API (45 s, a 37.5 MB JPEG), while Replicate's card gives 8192x4608 for the same request
 - Higher resolutions consume more tokens and cost more
 - The API default is `1K` if `imageSize` is omitted. The plugin defaults to `2K`, so always pass `imageSize` explicitly
 
+### Exact sizes and 8K
+
+Nano Banana 3 takes `imageSize` as an exact `"<width>x<height>"` string. Verified 2026-12-09:
+
+- `1080x1350` returned exactly 1080x1350 and was billed at the 2K tier (1,680 tokens).
+- Billing is by area. The plugin maps an exact size to a tier with these limits, read off Google's size table: up to 1.1 MP is 1K, up to 4.4 MP is 2K, up to 17 MP is 4K, and above that 8K. `cost_tracker.py` uses the same limits.
+- A shape outside 1:8 to 8:1 is a free HTTP 400.
+- `512` is a free HTTP 400 ("Image size 512 is not supported for this model").
+- Nano Banana 2.1 rejects 8K and exact sizes.
+- `social.py` sends an exact size with no aspect ratio, because the size carries its own shape.
+- With a reference image, a 2K request returns a full 2K-tier image (for example 1752x2336). The earlier note that reference-guided output comes back near 1K is false on Nano Banana 3.
+- With no aspect ratio, the model keeps the input's shape for small edits but picks its own for scene changes (a stage scene came back 2720x1530 from a 2496x1664 source). Ask for the source's exact size when a result must line up with it.
+
 ### Resolution by Aspect Ratio (Pixel Dimensions)
 
-Nano Banana 2.1 output dimensions, from Google's image-generation guide (checked 2026-12-07):
+Nano Banana 3 output dimensions, from Google's December 2026 image-generation guide. Six live measurements on 2026-12-09 matched it exactly (4:3 and 4:5 at 1K, 3:4, 3:2 and 16:9 at 2K, 16:9 at 8K):
+
+| Ratio | 1K | 2K | 4K | 8K |
+|-------|----|----|----|----|
+| 1:1 | 1024x1024 | 2048x2048 | 4096x4096 | 8192x8192 |
+| 1:4 | 512x2048 | 1024x4096 | 2048x8192 | 4096x16384 |
+| 1:8 | 352x2816 | 704x5632 | 1408x11264 | 2816x22528 |
+| 2:3 | 832x1248 | 1664x2496 | 3328x4992 | 6656x9984 |
+| 3:2 | 1248x832 | 2496x1664 | 4992x3328 | 9984x6656 |
+| 3:4 | 864x1152 | 1752x2336 | 3504x4672 | 7008x9344 |
+| 4:1 | 2048x512 | 4096x1024 | 8192x2048 | 16384x4096 |
+| 4:3 | 1152x864 | 2336x1752 | 4672x3504 | 9344x7008 |
+| 4:5 | 895x1120 | 1817x2272 | 3634x4544 | 7268x9088 |
+| 5:4 | 1120x895 | 2272x1817 | 4544x3634 | 9088x7268 |
+| 8:1 | 2816x352 | 5632x704 | 11264x1408 | 22528x2816 |
+| 9:16 | 756x1344 | 1530x2720 | 3060x5440 | 6120x10880 |
+| 16:9 | 1344x756 | 2720x1530 | 5440x3060 | 10880x6120 |
+| 21:9 | 1493x640 | 3061x1312 | 6122x2624 | 12244x5248 |
+
+Nano Banana 2.1 and 2 return slightly different sizes, from Google's guide (checked 2026-12-07):
 
 | Ratio | 1K | 2K | 4K |
 |-------|----|----|----|
@@ -152,7 +209,7 @@ Nano Banana 2.1 output dimensions, from Google's image-generation guide (checked
 
 | Limit | Value | Notes |
 |-------|-------|-------|
-| Max images per prompt | 14 | 10 object refs + 4 character refs |
+| Max images per prompt | 14 | 10 object refs + 4 character refs (Nano Banana 3, 2.1, 2). Upscale takes 1 to 14 images and no text |
 | Max image size (inline) | 7 MB | Direct upload / console |
 | Max image size (GCS) | 30 MB | Via Google Cloud Storage URI |
 | Total request size | 500 MB | All inputs combined |
@@ -161,6 +218,8 @@ Nano Banana 2.1 output dimensions, from Google's image-generation guide (checked
 | Max objects (high-fidelity) | 6 | For reliable object preservation |
 | Recommended prompt length | 100-300 words | Diminishing returns past ~300 words |
 | Max input tokens | 131,072 | Full context window |
+| Mask (hard mask editing) | PNG, same pixel size as the base image | White pixels (above 127) change, black stay; at least one white pixel; base image from 512x512 up to the 2K size, at most 8:1. Cover the whole object and its shadow |
+| Video input | Documented by Google | Not tested here |
 
 ## API Configuration
 
@@ -193,6 +252,21 @@ Force the model to return only an image (no text response):
 }
 ```
 
+### Background, PNG output and tasks (Nano Banana 3)
+```json
+{
+  "generationConfig": {
+    "imageConfig": {"background": "TRANSPARENT", "task": "UPSCALE"},
+    "responseFormat": {"image": {"mimeType": "IMAGE_PNG"}}
+  }
+}
+```
+- `imageConfig.background`: `AUTO`, `TRANSPARENT` or `OPAQUE`. `TRANSPARENT` returned a 1024x1024 RGBA PNG (78.3% fully transparent, 16.0% opaque, 5.7% partial for soft mist). On 2.1 it is a free 400.
+- `responseFormat.image.mimeType`: `IMAGE_PNG` returned an opaque RGB PNG. The default stays JPEG. This is not a field inside `imageConfig` (the 2026-12-07 note said it was impossible; it was wrong). `delivery: URI` is accepted but ignored.
+- `imageConfig.task`: `UPSCALE` (images only; a text part is a free 400; 8K needs a 2K-tier input; with no size the default is 2K) or `SVG_LAYERING` (the reply holds a `MEDIA_PROCESSING` tool call, an `image/svg+xml` part, then a PNG preview).
+- `parts[].imageMetadata.referenceType`: `BASE_IMAGE` and `MASK`, for hard mask editing.
+- `candidateCount: 2` is a free 400. One call can still return several images when the prompt asks for them (cutouts, layers, matching sets), and each returned image is billed.
+
 ### Thinking Level
 Control how much the model "thinks" before generating. Higher levels improve complex compositions but increase latency:
 ```json
@@ -204,7 +278,7 @@ Control how much the model "thinks" before generating. Higher levels improve com
   }
 }
 ```
-Levels: Nano Banana 2.1 accepts `minimal`, `medium` (default), `high`. Nano Banana 2 and 2 Lite accept `minimal` (default), `high`.
+Levels: Nano Banana 3 and 2.1 accept `minimal`, `medium` (default), `high` (`low` is a free 400 on Nano Banana 3). Nano Banana 2 and 2 Lite accept `minimal` (default), `high`. On Replicate, Nano Banana 3 exposes only `minimal` and `high`. Use `high` for dense layouts and layer splits, `minimal` for fast drafts. Upscale ignores thinking.
 
 ### Thinking Visibility
 
@@ -231,7 +305,7 @@ When enabled, the response includes interim "thought" parts:
 - Any prompt requiring logical reasoning about layout
 
 ### Google Search Grounding
-Ground generation in real-world visual references. Supports web and image search on Nano Banana 2.1 and 2 (not on 2 Lite):
+Ground generation in real-world visual references. Supports web and image search on Nano Banana 3 (verified 2026-12-09), 2.1 and 2 (not on 2 Lite):
 ```json
 {
   "tools": [{"googleSearch": {}}]
@@ -241,6 +315,16 @@ Ground generation in real-world visual references. Supports web and image search
 
 Example: "Search for the latest SpaceX Starship design, analyze its proportions and markings, then generate a photorealistic image of it at sunset on the launch pad."
 
+### Perception maps
+
+Nano Banana 3 can return pixel-aligned maps from one input image, steered by plain words. No request field is needed; ask through `edit_image` (or `edit.py --prompt`) with `output_format: "png"` and `thinking: "high"` for crowded scenes. Google documents three kinds:
+
+- **Depth.** Verified 2026-12-09: "a monocular depth map of this image as a grayscale image, near is white" returned a correct map. Google's guide also gives a metric depth prompt that uses a rainbow scale, and a variant for glass (ignore the glass to read the scene behind it, or treat it as opaque to measure its surface).
+- **Segmentation.** Flat solid colors per instance on black, including hundreds of repeating objects in one call.
+- **Surface normals.** Camera-space normals encoded in RGB.
+
+Only the depth prompt was tested here. For segmentation and normals use Google's prompt templates in the pinned guide, `dev-docs/nano-banana-3-image-generation-guide.md` in the workspace. Always save these as PNG: JPEG compression changes the encoded values.
+
 ### Multi-Image Input
 Up to 14 reference images can be provided:
 - **10 object references** -- for style, composition, or visual matching
@@ -248,37 +332,48 @@ Up to 14 reference images can be provided:
 
 Useful for character consistency, style transfer, and brand-aligned generation.
 
+### Interactions API
+
+Google's image guide now teaches only `POST /v1beta/interactions`. Every Nano Banana 3 feature in this file also works on `generateContent`, so the plugin stays on `generateContent`. Watch Google's changelog for features that ship on Interactions only.
+
+### Timeouts
+
+Google asks for a client timeout of 300 s or more for layer splits and for 4K or 8K at high thinking. The plugin's client timeout is 600 s (`generate.post_gemini`).
+
 ## Rate Limits by Tier
 
 | Tier | RPM | RPD | Notes |
 |------|-----|-----|-------|
-| Free | - | - | Not available for Nano Banana 2.1, 2 or 2 Lite (checked 2026-12-07) |
+| Free | - | - | Not available for Nano Banana 3, 2.1, 2 or 2 Lite (checked 2026-12-09) |
 | Tier 1 (billing enabled) | 150-300 | 1,500-10,000 | Production workloads |
 | Tier 2 ($250+ spend) | 1,000+ | Unlimited | High-volume |
 | Enterprise | Custom | Custom | Contact Google |
 
 ## Pricing
 
-Per-image prices from Google's model pages and Replicate's model pages, checked 2026-12-07.
+Per-image prices from Google's model pages and Replicate's model pages, checked 2026-12-07 (Nano Banana 3 on 2026-12-09).
 
 | Model | Resolution | Cost per Image | Notes |
 |-------|-----------|---------------|-------|
-| Nano Banana 2.1 | 1K | $0.0336 | Default model |
-| Nano Banana 2.1 | 2K | $0.0504 | Default resolution |
-| Nano Banana 2.1 | 4K | $0.113 | |
+| Nano Banana 3 | 1K | $0.0336 | Default model |
+| Nano Banana 3 | 2K | $0.0504 | Default resolution |
+| Nano Banana 3 | 4K | $0.113 | |
+| Nano Banana 3 | 8K | $0.3402 | About 45 s |
+| Nano Banana 2.1 | 1K / 2K / 4K | $0.0336 / $0.0504 / $0.113 | Same prices as Nano Banana 3 |
 | Nano Banana 2 (`gemini-3.1-flash-image`) | 512 / 1K / 2K / 4K | $0.045 / $0.067 / $0.101 / $0.151 | About twice the 2.1 price |
 | Nano Banana 2 Lite | 1K | $0.0336 | 1K only |
 | Batch API | Any | 50% discount | Asynchronous, higher latency |
-| Replicate (`google/nano-banana-2.1`) | 1K / 2K / 4K | $0.0336 / $0.0504 / $0.1134 | Fallback backend, simpler auth |
+| Replicate (`google/nano-banana-3`) | 1K / 2K / 4K / 8K | $0.0336 / $0.0504 / $0.1134 / $0.3402 | Fallback backend, simpler auth |
+| Replicate (`google/nano-banana-2.1`) | 1K / 2K / 4K | $0.0336 / $0.0504 / $0.1134 | Alternative |
 
-None of the current image models has a free tier on the Gemini API.
+None of the current image models has a free tier on the Gemini API. Every returned image is billed, so a layer split with 3 layers bills 3 images, and an exact size is billed by area (see Exact sizes and 8K).
 
 ## Image Output Specs
 
 | Property | Value |
 |----------|-------|
-| **Format** | JPEG bytes as returned on 2026-12-07 (`generate.py` still saves them with a `.png` name) |
-| **Max Resolution** | 4K tier (4096x4096 at 1:1, 5504x3072 at 16:9) on Nano Banana 2.1 and 2 |
+| **Format** | JPEG by default. PNG with `responseFormat` (`output_format: "png"`), always PNG (RGBA) when the background is transparent. SVG plus a PNG preview for the svg task. The scripts name each file by its real format |
+| **Max Resolution** | 8K tier on Nano Banana 3 (10880x6120 at 16:9 measured on 2026-12-09); 4K tier (4096x4096 at 1:1, 5504x3072 at 16:9) on 2.1 and 2 |
 | **Color Space** | sRGB |
 | **Text Rendering** | Supported -- excellent under 25 characters |
 | **Style Control** | Via prompt engineering |
@@ -320,10 +415,11 @@ Gemini uses a two-layer safety architecture:
 
 ## Key Limitations
 - No video generation (image only)
-- No transparent backgrounds (PNG but always with background -- use green screen workaround)
+- Transparent backgrounds, cutouts, layers, masks, upscale and SVG need Nano Banana 3. Other models cannot do them, and the green screen workaround is only a fallback for those models (see `post-processing.md`)
+- SVG layering redraws the scene, so use it for flat artwork, not photos
 - Text rendering quality varies -- keep text under 25 characters for best results
 - Safety filters may block some prompts (violence, NSFW, public figures) -- known to be overly cautious
 - Session context resets between Claude Code conversations
 - `imageSize` values MUST be uppercase -- lowercase fails silently
-- Gemini generates ONE image per API call -- no batch parameter exists
+- No batch parameter: `candidateCount: 2` is a free 400. One call can still return several images when the prompt asks for them (matching sets, cutouts, layers); each is billed
 - No negative prompt parameter -- use semantic reframing instead

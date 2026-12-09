@@ -36,6 +36,11 @@ magick input.png -resize 32x32 favicon.ico
 
 ### Background Removal (Transparency)
 
+Since v4.12.0 background removal is native on Nano Banana 3. Use `cutout_objects` (or
+`background: "transparent"` on `edit_image`), which keeps hair, glass and steam partly
+transparent. The ImageMagick commands below are for other models and for solid-color
+backgrounds you already have.
+
 ```bash
 # Remove solid white background
 magick input.png -fuzz 10% -transparent white output.png
@@ -135,16 +140,51 @@ ffmpeg -framerate 1 -pattern_type glob -i '*.png' \
   -c:v libx264 -pix_fmt yuv420p slideshow.mp4
 ```
 
-## Note on 4K Output
+## Note on 4K and 8K Output
 
-With Gemini 3.1 Flash's `imageSize: "4K"` option (up to 4096×4096), many traditional
+With `imageSize: "4K"` (up to 4096×4096), or `8K` and `upscale_image` on Nano Banana 3, many traditional
 upscaling post-processing steps are no longer necessary. If your target platform accepts
 images at or below 4K resolution, generate at native 4K instead of generating at 1K
 and upscaling. This produces better detail and avoids upscaling artifacts.
 
-## Green Screen Transparency Pipeline
+## Layer Stacks (from `split_layers`)
 
-Gemini cannot generate transparent backgrounds. Use this workaround:
+`split_layers` returns full-canvas PNGs in stacking order: layer 0 is the filled-in
+background, then one transparent layer per element, front-most last. The files are in
+`paths` in that order.
+
+### Rebuild the image
+
+```bash
+magick layer_0.png layer_1.png -compose over -composite \
+  layer_2.png -compose over -composite rebuilt.png
+```
+
+Add one `layer_N.png -compose over -composite` pair per extra layer, in order. Compare
+`rebuilt.png` with the original to check the split. A test stack matched the original to a
+mean absolute difference of 7.7 of 255. Layer 0 is redrawn, so pixels outside the removed
+objects can shift.
+
+### Build a layered PSD
+
+```bash
+magick \( layer_0.png layer_1.png layer_2.png -background none -flatten \) \
+  layer_0.png layer_1.png layer_2.png out.psd
+```
+
+The first group is the flattened preview, then each layer follows in order. Open `out.psd`
+in Photoshop or Affinity to check the layer names and order.
+
+### SVG from SVG layering
+
+Check an SVG from the `svg` task in a browser, not with ImageMagick. ImageMagick renders
+it wrongly. Chrome renders it correctly.
+
+## Green Screen Transparency Pipeline (other models only)
+
+Nano Banana 3 makes real transparent PNGs (`background: "transparent"`), so skip this
+pipeline there. Other Gemini models cannot generate transparent backgrounds. Use this
+workaround for them:
 
 ### 1. Generate with green screen prompt
 

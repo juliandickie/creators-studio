@@ -32,7 +32,7 @@ Walk the user through this:
 
 5. **No restart needed.** The plugin's image MCP server reads the key on every call.
 
-6. **Billing info:** the current image models have no free tier. The key needs billing enabled. A 2K image on Nano Banana 2.1 costs about $0.05.
+6. **Billing info:** the current image models have no free tier. The key needs billing enabled. A 2K image on Nano Banana 3 costs about $0.05.
 
 ## `/create-image setup replicate` -- Replicate API (Optional Fallback)
 

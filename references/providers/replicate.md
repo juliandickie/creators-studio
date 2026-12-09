@@ -55,7 +55,7 @@ As of v4.2.1, the registry supports six pricing modes:
 
 - `per_second` - Fabric ($0.15/s), DreamActor ($0.05/s). Flat rate per output second.
 - `per_call` - Recraft Vectorize ($0.01 flat), Lyria 2 ($0.06), Lyria 3 ($0.04), Lyria 3 Pro ($0.08). Flat fee per generation call.
-- `by_resolution` - Gemini image-gen keyed by 512/1K/2K/4K.
+- `by_resolution` - Gemini and Replicate image-gen keyed by 512/1K/2K/4K/8K (exact `WIDTHxHEIGHT` sizes map to a tier by area). Seedream 5 Lite is `per_call` ($0.035 per output image); `cost_tracker.py log --count N` bills calls that return several images.
 - `per_second_by_resolution` (v4.2.1) - VEO 3.1 Lite: $0.05/s at 720p, $0.08/s at 1080p.
 - `per_second_by_audio` (v4.2.1) - VEO 3.1 Fast ($0.15 w/ audio, $0.10 w/o); VEO 3.1 Standard ($0.40 / $0.20).
 - `per_second_by_resolution_and_audio` (v4.2.1) - Kling v3 + v3 Omni, two-dimensional rates. See `references/models/kling-v3.md`.
@@ -72,7 +72,9 @@ As of v4.2.1, the registry supports six pricing modes:
 - **Fabric 1.0** (`veed/fabric-1.0`) - audio-driven talking-head lip-sync
 - **DreamActor M2.0** (`bytedance/dreamactor-m2.0`) - motion transfer from video to image subject
 - **Recraft Vectorize** (`recraft-ai/recraft-vectorize`) - raster to SVG
-- **Nano Banana 2.1** (`google/nano-banana-2.1`) - fallback for image generation (Gemini direct is primary). `google/nano-banana-2` stays registered as an alternative
+- **Nano Banana 3** (`google/nano-banana-3`) - fallback for image generation (Gemini direct is primary), default Replicate image model since v4.12.0. Only transparency, 8K and thinking (`minimal` or `high`); no layers, SVG, masks, upscale, exact sizes or search grounding
+- **Nano Banana 2.1** (`google/nano-banana-2.1`) - alternative image model, with `google_search` and `image_search`. `google/nano-banana-2` stays registered too
+- **Seedream 5 Lite** (`bytedance/seedream-5-lite`) and **Seedream 5 Pro** (`bytedance/seedream-5-pro`) - second-opinion image models (v4.12.0), selectable with `--model`. Both return a list of URLs. Pro's layer decomposition is not wired because Replicate drops layer positions. See `references/models/seedream-5-lite.md` and `seedream-5-pro.md`
 - **VEO 3.1 Lite / Fast / Standard** (`google/veo-3.1-lite/fast/`) - v4.2.1 Vertex retirement target, opt-in video backup
 - **Lyria 2 / 3 / 3 Pro** (`google/lyria-2/3/3-pro`) - v4.2.1 music generation, used when `--music-source lyria`
 

@@ -116,7 +116,7 @@ It should be a single narrative paragraph, ready to copy.]
 
 - **Aspect ratio:** [ratio]
 - **Resolution:** [recommendation]
-- **Model:** gemini-nano-banana-2.1
+- **Model:** gemini-nano-banana-3
 - **Domain mode:** [mode]
 ```
 

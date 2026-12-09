@@ -2,7 +2,7 @@
 
 ## Context
 
-Nano Banana Studio v3.6.3 is a comprehensive Creative Director plugin for AI image and video generation. This roadmap captures planned features, organized by implementation priority.
+Creators Studio v4.12.0 (formerly Nano Banana Studio) is a comprehensive Creative Director plugin for AI image and video generation. This roadmap captures planned features, organized by implementation priority.
 
 **Architecture:** Two interlinked skills sharing brand presets and asset registry:
 1. **Image Skill** (`/banana`) - 24 commands: generation, editing, social media, slides, brand guides, assets, analytics, content pipeline
@@ -44,6 +44,7 @@ Nano Banana Studio v3.6.3 is a comprehensive Creative Director plugin for AI ima
 | 28 | **ElevenLabs model repoint + config overrides** | v4.9.0 | `music_v2_5` and `eleven_text_to_sound_v3` replace `music_v1` (removed 2027-01-31) and `eleven_text_to_sound_v2` (removed 2027-03-01). `elevenlabs_music_model` and `elevenlabs_sfx_model` in config.json swap models without a release. 2 new tests (271 total). |
 | 29 | **Eleven v4 narration + Scribe v3 transcripts** | v4.10.0 | Narration moves from `eleven_v3` to `eleven_v4` and transcripts from `scribe_v2` to `scribe_v3`, both ElevenLabs' newest at the same price, with the previous models kept behind `--model`. Fixes `watch` reusing pre-4.6.0 v2 caches as the default model. 1 new test (272 total). |
 | 30 | **Nano Banana 2.1 image models** | v4.11.0 | `gemini-nano-banana-2.1` replaces `gemini-3.1-flash-image-preview` (shut down 2026-06-25) on the direct path, `google/nano-banana-2.1` on Replicate. Nano Banana 2 Lite replaces `gemini-2.5-flash-image` (shuts down 2027-03-15) as the budget option. Prices corrected from the model pages. Fixed the A/B tester request body and the content pipeline video path. Own stdlib image MCP server (`mcp_server.py`, `.mcp.json`) replaces `@ycse/nanobanana-mcp`: generate, edit, multi-turn chat, describe. Files named by real format; 14 reference images. 16 new tests (288 total after merging v4.10.0). |
+| 31 | **Nano Banana 3 and Seedream 5** | v4.12.0 | `gemini-nano-banana-3` (Replicate `google/nano-banana-3`) is the image default, with 2.1 still selectable at the same price. New: transparent PNGs (`generate --transparent`), `/create-image cutout`, `layers`, `upscale` and `svg`, masked edits, PNG output, 8K and exact pixel sizes, every image in a multi-image reply saved. Replicate scripts rewritten around one table-driven `run()` covering Nano Banana 3 and 2.1 and Seedream 5 Lite (sets of up to 15) and Pro. `/create-image social` renders each shape once at its exact size, so banners are not cropped. Cost tracker and registry updated. Blind test on 2026-12-09 (10 comparisons): Nano Banana 3 won 7, Seedream 1, ties 2, so Seedream is a second opinion only. Gemini client timeout 600 s. Model cards for Nano Banana 3 and 2.1 and both Seedream models, and Google's December 2026 guide, pinned in `../dev-docs/` (closes the 2026-12-07 handoff item). 313 tests. |
 
 ---
 

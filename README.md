@@ -12,7 +12,7 @@
 Let an AI that's been trained on the best practices for every model write the prompts for you, instead of spending hours teaching yourself to prompt-engineer a moving target.
 
 [![Claude Code Skill](https://img.shields.io/badge/Claude%20Code-Skill-blue)](https://claude.ai/claude-code)
-[![Version](https://img.shields.io/badge/version-4.11.1-coral)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-4.12.0-coral)](CHANGELOG.md)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
 <details>
@@ -161,7 +161,7 @@ Get a key at [Google AI Studio](https://aistudio.google.com/apikey) with billing
 
 Claude walks you through the key setup conversationally. Your key is saved to `~/.creators-studio/config.json`, where the plugin's own image server and the fallback scripts read it (v4.2.2+ - auto-migrates from the legacy `~/.banana/config.json` on first run). Keys never leave your machine and are never sent to GitHub.
 
-> **Image cost:** about $0.05 per 2K image on Nano Banana 2.1. The current Gemini image models have no free tier.
+> **Image cost:** about $0.05 per 2K image on Nano Banana 3. The current Gemini image models have no free tier.
 >
 > **Video generation (paid):** Kling v3 Std at $0.02/s via Replicate ($0.16 per 8s clip). VEO 3.1 opt-in backup requires Google Cloud billing.
 
@@ -185,7 +185,7 @@ The first command refreshes the marketplace catalog from GitHub; the second pull
 <details>
 <summary><b>🔧 Optional: Replicate as fallback backend</b></summary>
 
-Replicate provides an alternative API backend using `google/nano-banana-2.1` for images and is the required backend for Kling v3 video and Fabric 1.0 lip-sync. Useful when the MCP server isn't available, or if you prefer simpler auth.
+Replicate provides an alternative API backend using `google/nano-banana-3` for images and is the required backend for Kling v3 video and Fabric 1.0 lip-sync. Useful when the MCP server isn't available, or if you prefer simpler auth.
 
 1. Get a token at [replicate.com/account/api-tokens](https://replicate.com/account/api-tokens)
 2. In Claude Code: `/create-image setup replicate`
@@ -217,6 +217,11 @@ Invoke via `/create-video generate "..." --provider veo --tier {lite|fast|standa
 ```bash
 # --- Images ---
 /create-image generate "a hero image for a coffee shop website"
+/create-image generate "a sticker of a smiling banana, flat colors" --transparent    # real transparent PNG
+/create-image cutout ~/photos/desk.jpg "the notebook, the pen, the coffee cup"       # one transparent PNG per object
+/create-image layers ~/photos/poster.png                                            # background + transparent layers
+/create-image upscale ~/photos/hero.jpg 4K
+/create-image svg "a rising sun over a mountain peak, flat logo"                    # editable layered SVG
 /create-image social "product launch hero" --platforms ig-feed,yt-thumb,li-feed,tt-feed
 /create-image slides plan --content ~/transcripts/ --preset my-brand
 /create-image brand                                                        # conversational brand-guide builder
@@ -254,12 +259,17 @@ Claude acts as Creative Director for every call - selecting domain modes, constr
 |---------|-------------|
 | `/create-image` | Interactive - Claude detects intent and guides you |
 | `/create-image generate <idea>` | Full Creative Director pipeline |
-| `/create-image edit <path> <instructions>` | Intelligent image editing |
+| `/create-image edit <path> <instructions>` | Intelligent image editing (add `--mask` to limit the edit to a painted area) |
+| `/create-image generate <idea> --transparent` | **v4.12.0** Sticker, icon or product asset as a real transparent PNG |
+| `/create-image cutout <path> <objects>` | **v4.12.0** Cut objects out of a photo, one transparent PNG per object |
+| `/create-image layers <path> [elements]` | **v4.12.0** Split an image into a clean background plus transparent layers at their original positions |
+| `/create-image upscale <path...> [2K\|4K\|8K]` | **v4.12.0** Upscale 1 to 14 images, keeping the composition |
+| `/create-image svg <idea>` | **v4.12.0** Logo, icon or flat graphic as an editable layered SVG plus a PNG preview |
 | `/create-image chat` | Multi-turn visual session (character/style consistent) |
 | `/create-image slides [plan\|prompts\|generate]` | Slide deck pipeline: content → design brief → prompts → batch images |
 | `/create-image inspire [category]` | Browse prompt database for ideas |
 | `/create-image batch <idea> [N]` | Generate N variations (default: 3) |
-| `/create-image social <idea> --platforms <list>` | Platform-native image generation (87 sizes × 16 platforms, max-quality upload specs, 4K generation + exact-dim crop, text-rendering by default) |
+| `/create-image social <idea> --platforms <list>` | Platform-native image generation (87 sizes × 16 platforms, max-quality upload specs, exact-shape render (2K+) on Nano Banana 3 with no crop, text-rendering by default) |
 | `/create-image brand` | Conversational brand guide builder (learn → refine → preview → save) |
 | `/create-image asset [list\|show\|create\|delete]` | Manage persistent character/product/object references |
 | `/create-image reverse <image-path>` | Analyze image → extract 5-Component Formula prompt |
@@ -374,7 +384,7 @@ Creators Studio is model-agnostic - models are swapped in and out based on empir
 
 | Surface | Default | Alternative | Specialist |
 |---|---|---|---|
-| **Image** | Nano Banana 2.1 ($0.05 per 2K image) | Nano Banana 2 Lite · Replicate `google/nano-banana-2.1` | - |
+| **Image** | Nano Banana 3 ($0.05 per 2K image) | Nano Banana 2.1 · Nano Banana 2 Lite · Replicate `google/nano-banana-3` | Seedream 5 Pro and Lite on Replicate (second opinion, `--model`) |
 | **Video** | Kling v3 Std ($0.02/s, 1080p) | VEO 3.1 Lite/Fast/Standard (opt-in, `--provider veo`) | DreamActor M2.0 (deferred to v4.1.x) |
 | **Music** | ElevenLabs Music (won 12-0 bake-off) | Lyria 2 ($0.06/clip, supports negative-prompt) | - |
 | **Voice/TTS** | ElevenLabs (custom design + cloning) | - | - |
@@ -405,12 +415,13 @@ creators-studio/                       # Claude Code Plugin
 │   ├── plugin.json                    # Plugin manifest (also registers the image MCP server)
 │   └── marketplace.json               # Marketplace catalog
 ├── skills/create-image/               # Image skill
-│   ├── SKILL.md                       # Creative Director orchestrator (~270 lines)
-│   ├── references/                    # 19 reference guides, loaded on demand
+│   ├── SKILL.md                       # Creative Director orchestrator (~355 lines)
+│   ├── references/                    # 20 reference guides, loaded on demand
 │   │   ├── prompt-engineering.md      # 5-component formula, 11 domain modes, PEEL
 │   │   ├── gemini-models.md           # Model specs, resolution tables, input limits
-│   │   ├── mcp-tools.md               # Image MCP server tools (generate, edit, chat, describe)
+│   │   ├── mcp-tools.md               # Image MCP server tools (generate, edit, cutout, layers, upscale, chat, describe)
 │   │   ├── replicate.md               # Replicate backend API reference
+│   │   ├── vectorize.md               # Raster to SVG via Recraft
 │   │   ├── social-platforms.md        # 87 sizes × 16 platforms at max-quality specs (image side)
 │   │   ├── brand-builder.md           # Conversational brand guide flow
 │   │   ├── asset-registry.md          # Persistent asset system
@@ -475,13 +486,14 @@ creators-studio/                       # Claude Code Plugin
 │   │   └── gemini-direct.md           # (placeholder; backend refactor deferred)
 │   └── models/                        # One per canonical model (capabilities, constraints, prompt notes)
 │       ├── kling-v3.md, kling-v3-omni.md
-│       ├── nano-banana-2.md, nano-banana-2.1.md
+│       ├── nano-banana-2.md, nano-banana-2.1.md, nano-banana-3.md
+│       ├── seedream-5-lite.md, seedream-5-pro.md
 │       ├── fabric-1.0.md, dreamactor-m2.0.md
 │       ├── recraft-vectorize.md
 │       └── veo-3.1.md                 # (placeholder; content lands in v4.2.1)
 ├── tests/                             # v4.2.0+ stdlib unittest suite, zero pip deps
 │   ├── fixtures/                      # Frozen sample provider responses
-│   └── test_*.py                      # 210 tests across 11 modules
+│   └── test_*.py                      # 313 tests across 18 modules
 └── agents/
     ├── brief-constructor.md           # Image prompt subagent
     └── video-brief-constructor.md     # Video prompt subagent
@@ -492,7 +504,14 @@ creators-studio/                       # Claude Code Plugin
 ## Release History
 
 <details open>
-<summary><b>🔧 v4.11.1 (current) - Image server fix for plugin developers · 2026-12-07</b></summary>
+<summary><b>🧩 v4.12.0 (current) - Nano Banana 3, transparency, layers and 8K · 2026-12-09</b></summary>
+
+Nano Banana 3 gives you real transparent PNGs, one-command cutouts, layer splits, upscaling, editable SVG, 8K and exact pixel sizes, at the same price as before. In a blind test it beat Seedream 5 on 7 of 10 comparisons, so Seedream stays on hand as a second opinion.
+
+</details>
+
+<details>
+<summary><b>🔧 v4.11.1 - Image server fix for plugin developers · 2026-12-07</b></summary>
 
 Opening Claude Code inside the creators-studio repo no longer starts a broken second copy of the image server. Installed users see no change.
 

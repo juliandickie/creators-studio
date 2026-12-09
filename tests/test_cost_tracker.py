@@ -198,3 +198,34 @@ class TestImagePricing(unittest.TestCase):
         # The MCP server still runs the preview id; its partial match must hit
         # gemini-3.1-flash-image, not the cheaper 2.1 row.
         self.assertEqual(cost_tracker._lookup_cost("gemini-3.1-flash-image-preview", "1K"), 0.067)
+
+
+class TestNanoBanana3AndSeedreamPricing(unittest.TestCase):
+    """v4.12.0: prices read off Google's and Replicate's pages on 2026-12-09."""
+
+    def test_nano_banana_3_tiers_and_exact_sizes(self):
+        look = cost_tracker._lookup_cost
+        self.assertEqual(look("gemini-nano-banana-3", "8K"), 0.3402)
+        self.assertEqual(look("gemini-nano-banana-3", "1152x864"), 0.0336)   # 1K tier
+        self.assertEqual(look("gemini-nano-banana-3", "1080x1350"), 0.0504)  # billed as 2K live
+        self.assertEqual(look("gemini-nano-banana-3", "10880x6120"), 0.3402)  # 16:9 at 8K
+
+    def test_seedream_slugs_are_known_and_priced(self):
+        self.assertEqual(cost_tracker._lookup_cost("bytedance/seedream-5-lite", "3K"), 0.035)
+        self.assertEqual(cost_tracker._lookup_cost("bytedance/seedream-5-pro", "2K"), 0.09)
+
+    def test_log_count_bills_every_returned_image(self):
+        import io
+        import json
+        import tempfile
+        from contextlib import redirect_stdout
+        from types import SimpleNamespace
+        import unittest.mock
+        with tempfile.TemporaryDirectory() as d:
+            ledger = Path(d) / "costs.json"
+            with unittest.mock.patch.object(cost_tracker, "LEDGER_PATH", ledger), \
+                 redirect_stdout(io.StringIO()) as out:
+                cost_tracker.cmd_log(SimpleNamespace(model="bytedance/seedream-5-lite", resolution="2K",
+                                                     prompt="set", count=4, batch=False))
+            self.assertEqual(json.loads(out.getvalue())["cost"], 0.14)
+            self.assertEqual(json.loads(ledger.read_text())["total_images"], 4)

@@ -7,7 +7,7 @@
 - `gemini-direct` - slug `gemini-nano-banana-2.1`, via Google AI Studio API (primary)
 - `replicate` - slug `google/nano-banana-2.1` (fallback)
 
-**Registry entry:** `scripts/registry/models.json` → `models.nano-banana-2.1`. This is the image `family_defaults` entry since v4.11.0.
+**Registry entry:** `scripts/registry/models.json` → `models.nano-banana-2.1`. It was the image `family_defaults` entry from v4.11.0. **Since v4.12.0 it is no longer the default**: [Nano Banana 3](nano-banana-3.md) is. 2.1 stays registered and selectable at the same price (`--model gemini-nano-banana-2.1`, or `google/nano-banana-2.1` on Replicate). It rejects transparency, 8K, exact sizes, masks, upscale and SVG with a free HTTP 400.
 
 ## Why it replaced Nano Banana 2
 

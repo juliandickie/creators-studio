@@ -5,6 +5,38 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.12.0] - 2026-12-09
+
+### Added
+
+- **Nano Banana 3 (`gemini-nano-banana-3`) is the image model.** Google released it on 2026-12-08 as a GA model, with no preview id and no free tier, at the same price as Nano Banana 2.1 up to 4K ($0.0336 at 1K, $0.0504 at 2K, $0.113 at 4K). Every feature below was tested live on 2026-12-09. Findings, prices and limits are in [the dev note](docs/dev-notes/2026-12-09-nano-banana-3-and-seedream-5-findings.md).
+- **Transparent backgrounds.** `/create-image generate <idea> --transparent` (script flag `--background transparent`, MCP `background: "transparent"`) returns a real RGBA PNG. Glass, smoke and steam keep their partial transparency. Editing an existing transparent PNG keeps its alpha channel.
+- **PNG output, 8K and exact sizes.** `--format png` (MCP `output_format`) returns a PNG. `--resolution` accepts `8K` (10880x6120 at 16:9, about $0.34, 45 s) or an exact `WIDTHxHEIGHT` such as `1080x1350`, which the model renders directly. Exact sizes are billed by area, and `cost_tracker.py` maps them to the 1K, 2K, 4K or 8K tier.
+- **`/create-image cutout`.** Lifts named objects out of a photo as transparent PNGs, one file per object (MCP tool `cutout_objects`, script `edit.py --cutout`).
+- **`/create-image layers`.** Splits an image into a filled-in background plus one full-canvas transparent layer per named element, each at its original position (MCP tool `split_layers`, script `edit.py --layers`). Recombined, a test stack matched the original to a mean difference of 7.7 of 255. The tool asks for the source's exact shape, capped at the 2K tier, because every returned layer is billed as an image.
+- **`/create-image upscale`.** Upscales 1 to 14 images to 2K, 4K or 8K and keeps the composition (MCP tool `upscale_image`). It takes images only, with no prompt.
+- **`/create-image svg`.** Returns a layered, editable SVG with named groups plus a PNG preview (`generate_image` with `svg: true`, script `generate.py --task svg`). It suits flat artwork such as logos and icons. On photos it recomposes the scene, so use `layers` there.
+- **Masked edits.** `/create-image edit --mask` (MCP `mask_path`, script `edit.py --mask`) limits a change to the white area of a mask image.
+- **Every image in a reply is saved.** A reply with several images (layers, cutouts, matching sets, SVG plus preview) is now written out in full. The MCP tools return all file paths in `paths`.
+- **Seedream 5 on Replicate.** `bytedance/seedream-5-lite` ($0.035 per image, matching sets of up to 15 in one call with `--max-images`, 2K or 3K) and `bytedance/seedream-5-pro` ($0.045 at 1K, $0.09 at 2K, up to 10 reference images) are registered and selectable with `--model` on `replicate_generate.py` and `replicate_edit.py`. In a blind test on 2026-12-09 (10 comparisons, one judge), Nano Banana 3 won 7, Seedream 1 and 2 were ties: Nano Banana 3 won every matching set (against Seedream 5 Lite) and both headshots and one stage scene (against Seedream 5 Pro), and ran about 4 times faster on identity edits and about 2 times on sets. Nano Banana 3 therefore stays first for identity edits and matching sets, and `/create-image` offers Seedream 5 Pro (identity-keeping edits) and Seedream 5 Lite (matching sets) only when you ask for it, want a second take, or Nano Banana 3 refuses or misses a brief twice.
+- **Cost tracker.** Prices for Nano Banana 3 (including 8K) and both Seedream models. `log --count N` records a call that returned several billed images. 24 new tests (313 in total).
+- **Dev note** [2026-12-09-nano-banana-3-and-seedream-5-findings.md](docs/dev-notes/2026-12-09-nano-banana-3-and-seedream-5-findings.md), and model references for `nano-banana-3`, `seedream-5-lite` and `seedream-5-pro` in `references/models/`.
+
+### Changed
+
+- **Nano Banana 3 is the default everywhere:** the MCP server, `generate.py`, `edit.py`, `social.py`, `slides.py`, `batch.py`, `abtester.py`, `content_pipeline.py`, `brandbook.py`, the Replicate scripts (`google/nano-banana-3`) and the registry `family_defaults.image`. `gemini-nano-banana-2.1` stays selectable at the same price.
+- **Replicate scripts rewritten around one table-driven `run()`** in `replicate_generate.py`. It covers `google/nano-banana-3`, `google/nano-banana-2.1`, `bytedance/seedream-5-lite` and `bytedance/seedream-5-pro`, and checks each model's inputs before the paid call, so a wrong value fails for free. `replicate_edit.py` is now a thin wrapper. Polling waits up to 600 s and survives transient network errors. A failed download reports the paid result URLs, which Replicate keeps for about an hour.
+- **`/create-image social` no longer crops banners on Nano Banana 3.** It groups placements of the same shape (within 3%), renders each group once at its exact shape and at least the 2K tier, and downscales to every placement. Other models still render a Gemini ratio at 4K and crop.
+- **Scene-change edits.** When an edit puts a person in a new scene, set the aspect ratio and say what they should wear. With no ratio, Nano Banana 3 may switch shape, and the blind test judge preferred results dressed for the setting over results that kept the source clothes. `SKILL.md` now says so.
+- **Registry.** `nano-banana-3` is the image family default, with `seedream-5-lite` and `seedream-5-pro` registered beside `nano-banana-2` and `nano-banana-2.1`.
+- **Model cards pinned.** The 2026-12-07 handoff's open item is done: the Replicate model cards for `google/nano-banana-3`, `google/nano-banana-2.1`, `bytedance/seedream-5-lite` and `bytedance/seedream-5-pro`, and Google's December 2026 image-generation guide, are pinned in the workspace `dev-docs/` folder.
+
+### Fixed
+
+- **Slow paid jobs were lost at 120 s.** The Gemini client timeout is now 600 s, as Google asks for layer splits and for 4K or 8K at high thinking.
+- **A false note said reference-guided output comes back at about 1K.** A 2K request with a reference image returned a full 2K-tier image on Nano Banana 3 (for example 1752x2336). The note is removed from `generate.py`.
+- **The 2026-12-07 note claimed Gemini cannot return PNG.** It can: the field is `generationConfig.responseFormat.image.mimeType`, not a field inside `imageConfig`. The old note now points to the correction.
+
 ## [4.11.1] - 2026-12-07
 
 ### Fixed
@@ -185,6 +217,7 @@ If the migration produces an unexpected result, users can:
 - **Empirical bake-off** PixVerse V6 vs Kling v3 Std vs VEO 3.1 Standard.
 - **Wire PixVerse into `video_sequence.py`** as a quality-tier alternative - needs a different shape than Kling's `multi_prompt` JSON array (PixVerse uses a single structured prompt + boolean toggle).
 
+[4.12.0]: https://github.com/juliandickie/creators-studio/releases/tag/v4.12.0
 [4.11.1]: https://github.com/juliandickie/creators-studio/releases/tag/v4.11.1
 [4.11.0]: https://github.com/juliandickie/creators-studio/releases/tag/v4.11.0
 [4.10.0]: https://github.com/juliandickie/creators-studio/releases/tag/v4.10.0

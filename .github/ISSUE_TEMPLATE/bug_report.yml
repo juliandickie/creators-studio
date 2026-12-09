@@ -34,7 +34,7 @@ body:
     attributes:
       label: Gemini model
       description: Which model were you using?
-      placeholder: "gemini-nano-banana-2.1"
+      placeholder: "gemini-nano-banana-3"
   - type: textarea
     id: logs
     attributes:

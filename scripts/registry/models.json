@@ -1,7 +1,7 @@
 {
   "version": 1,
   "family_defaults": {
-    "image": "nano-banana-2.1",
+    "image": "nano-banana-3",
     "video": "kling-v3",
     "music": "elevenlabs-music",
     "transcription": "scribe-v3"
@@ -226,6 +226,32 @@
         }
       }
     },
+    "nano-banana-3": {
+      "display_name": "Google Nano Banana 3",
+      "family": "image",
+      "tasks": ["text-to-image", "image-to-image", "transparent", "cutout", "layers", "upscale", "svg", "mask-edit"],
+      "doc": "references/models/nano-banana-3.md",
+      "canonical_constraints": {
+        "aspect_ratio": ["1:1", "2:3", "3:2", "3:4", "4:3", "4:5", "5:4", "9:16", "16:9", "21:9", "1:4", "4:1", "1:8", "8:1"],
+        "resolutions": ["1K", "2K", "4K", "8K", "WIDTHxHEIGHT"]
+      },
+      "providers": {
+        "gemini-direct": {
+          "slug": "gemini-nano-banana-3",
+          "capabilities": ["text_to_image", "image_editing", "reference_images", "multilingual", "transparent_background", "object_cutout", "layer_decomposition", "upscale", "svg_layering", "mask_editing", "exact_pixel_size"],
+          "pricing": {"mode": "by_resolution", "rates": {"1K": 0.0336, "2K": 0.0504, "4K": 0.113, "8K": 0.3402}, "currency": "USD"},
+          "availability": "GA",
+          "notes": "Default since v4.12.0; no free tier. Every feature verified live 2026-12-09"
+        },
+        "replicate": {
+          "slug": "google/nano-banana-3",
+          "capabilities": ["text_to_image", "image_editing", "transparent_background"],
+          "pricing": {"mode": "by_resolution", "rates": {"1K": 0.0336, "2K": 0.0504, "4K": 0.1134, "8K": 0.3402}, "currency": "USD"},
+          "availability": "GA",
+          "notes": "Fallback. Only transparency, 8K and thinking; no layers, SVG, masks, upscale or 1:4 to 8:1 ratios"
+        }
+      }
+    },
     "nano-banana-2.1": {
       "display_name": "Google Nano Banana 2.1",
       "family": "image",
@@ -275,6 +301,44 @@
           "pricing": {"mode": "by_resolution", "rates": {"1K": 0.067, "2K": 0.101, "4K": 0.151}, "currency": "USD"},
           "availability": "GA",
           "notes": "No 512 on Replicate"
+        }
+      }
+    },
+    "seedream-5-lite": {
+      "display_name": "ByteDance Seedream 5.0 Lite",
+      "family": "image",
+      "tasks": ["text-to-image", "image-to-image", "image-set"],
+      "doc": "references/models/seedream-5-lite.md",
+      "canonical_constraints": {
+        "aspect_ratio": ["1:1", "4:3", "3:4", "16:9", "9:16", "3:2", "2:3", "21:9"],
+        "resolutions": ["2K", "3K"]
+      },
+      "providers": {
+        "replicate": {
+          "slug": "bytedance/seedream-5-lite",
+          "capabilities": ["text_to_image", "image_editing", "reference_images", "sequential_set", "example_based_editing"],
+          "pricing": {"mode": "per_call", "rate": 0.035, "currency": "USD"},
+          "availability": "GA",
+          "notes": "Billed per output image; matching sets of up to 15 in one call. 35-160 s per run (2026-12-09)"
+        }
+      }
+    },
+    "seedream-5-pro": {
+      "display_name": "ByteDance Seedream 5.0 Pro",
+      "family": "image",
+      "tasks": ["text-to-image", "image-to-image"],
+      "doc": "references/models/seedream-5-pro.md",
+      "canonical_constraints": {
+        "aspect_ratio": ["1:1", "4:3", "3:4", "16:9", "9:16", "3:2", "2:3", "21:9"],
+        "resolutions": ["1K", "2K"]
+      },
+      "providers": {
+        "replicate": {
+          "slug": "bytedance/seedream-5-pro",
+          "capabilities": ["text_to_image", "image_editing", "reference_images"],
+          "pricing": {"mode": "by_resolution", "rates": {"1K": 0.045, "2K": 0.09}, "currency": "USD"},
+          "availability": "GA",
+          "notes": "Up to 10 references. Layer decomposition exists but Replicate drops layer positions, so it is not wired. 59-94 s per image"
         }
       }
     },
