@@ -24,7 +24,7 @@ Field names come from the API discovery document (`$discovery/rest?version=v1bet
 
 **`generationConfig.responseFormat.image.delivery: URI`:** accepted but ignored on this API; the image still came back inline.
 
-**`generationConfig.imageConfig.imageSize`:** 1K, 2K, 4K, 8K, or an exact `"<width>x<height>"`. `1080x1350` returned exactly 1080x1350 and was billed at the 2K tier (1,680 tokens). Shapes outside 1:8 to 8:1 are a free 400. `512` is a free 400 ("Image size 512 is not supported for this model"). Nano Banana 2.1 rejects 8K and exact sizes.
+**`generationConfig.imageConfig.imageSize`:** 1K, 2K, 4K, 8K, or an exact `"<width>x<height>"`. `1080x1350` returned exactly 1080x1350 and was billed at the 2K tier (1,680 tokens). Shapes outside 1:8 to 8:1 are a free 400. **Added later on 2026-12-09:** an exact size is at most 4096 patches of 32x32 px, each side rounded up (the 2K tier). `2048x2048`, `2560x1000`, `1448x1810` and `1080x1350` pass; `2047x2049`, `1600x2624`, `1831x2289`, `1832x2288`, `3547x1182` and `3840x2160` are a free 400 whose message wrongly says the aspect ratio must be between 1:8 and 8:1. `512` is a free 400 ("Image size 512 is not supported for this model"). Nano Banana 2.1 rejects 8K and exact sizes.
 
 **8K:** 16:9 at 8K returned 10880x6120 in 45 s, a 37.5 MB JPEG, 11,340 tokens ($0.34). Replicate's card says 8192x4608 for the same request, so never hard-code pixel sizes across hosts.
 
@@ -100,7 +100,7 @@ Field names come from the API discovery document (`$discovery/rest?version=v1bet
 
 **Seedream 5 Pro:** $0.045 (1K) and $0.09 (2K) per image; layer decomposition $0.0225 or $0.045 per returned image.
 
-**Exact sizes:** billed by area. The plugin maps them to tiers by these limits, read off Google's size table: up to 1.1 MP is 1K, up to 4.4 MP is 2K, up to 17 MP is 4K, above that 8K.
+**Exact sizes:** billed by area. The plugin maps them to tiers by these limits, read off Google's size table: up to 1.1 MP is 1K, up to 4.4 MP is 2K, up to 17 MP is 4K, above that 8K. **Corrected later on 2026-12-09:** Google rejects an exact size over the 2K budget (see `imageSize` above), so an exact size only ever bills as 1K or 2K.
 
 ## Things Google documents that change how the plugin talks to the API
 

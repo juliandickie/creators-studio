@@ -14,7 +14,7 @@
 | **Tier** | Nano Banana 3 (Flash) |
 | **Status** | GA since 2026-12-08, no preview id, no shutdown date. **Default in every script and MCP tool.** Google lists it as the replacement for `gemini-3.1-flash-image`, not for 2.1 |
 | **Aspect Ratios** | All 14 ratios, including 1:4, 4:1, 1:8, 8:1 |
-| **Resolutions** | `1K`, `2K`, `4K`, `8K`, or an exact `WIDTHxHEIGHT`. **No `512`** (free HTTP 400) |
+| **Resolutions** | `1K`, `2K`, `4K`, `8K`, or an exact `WIDTHxHEIGHT` up to the 2K budget (see Exact sizes and 8K). **No `512`** (free HTTP 400) |
 | **Reference Images** | Up to 14 (up to 4 characters, up to 10 objects) |
 | **Thinking Levels** | `minimal`, `medium` (default), `high`. `low` is a free HTTP 400 |
 | **New in 3** | Transparent backgrounds (`background`), PNG output (`responseFormat`), 8K and exact sizes, `upscale` task, layered SVG task, hard mask editing, prompt-driven cutouts and layer splits, depth, segmentation and surface-normal maps |
@@ -157,11 +157,12 @@ Control output resolution with the `imageSize` parameter. Note the **UPPERCASE**
 Nano Banana 3 takes `imageSize` as an exact `"<width>x<height>"` string. Verified 2026-12-09:
 
 - `1080x1350` returned exactly 1080x1350 and was billed at the 2K tier (1,680 tokens).
-- Billing is by area. The plugin maps an exact size to a tier with these limits, read off Google's size table: up to 1.1 MP is 1K, up to 4.4 MP is 2K, up to 17 MP is 4K, and above that 8K. `cost_tracker.py` uses the same limits.
+- **An exact size is at most 4096 patches of 32x32 px, each side rounded up (the 2K tier), about 2048x2048 at 1:1.** `2048x2048`, `2560x1000` and `1448x1810` pass. `2047x2049`, `1831x2289`, `3547x1182` and `3840x2160` are a free HTTP 400 whose message wrongly blames the aspect ratio. For a larger deliverable, ask for `4K` or `8K` with an aspect ratio and downscale.
+- Billing is by area: up to 1.1 MP bills as 1K, and any larger size Google accepts bills as 2K. `cost_tracker.py` also maps larger areas to 4K (up to 17 MP) and 8K, but no exact size Google accepts reaches them.
 - A shape outside 1:8 to 8:1 is a free HTTP 400.
 - `512` is a free HTTP 400 ("Image size 512 is not supported for this model").
 - Nano Banana 2.1 rejects 8K and exact sizes.
-- `social.py` sends an exact size with no aspect ratio, because the size carries its own shape.
+- `social.py` sends an exact size with no aspect ratio, because the size carries its own shape. Placements over the budget (`yt-thumb`, `spotify-cover`) go out as `4K` with their ratio instead.
 - With a reference image, a 2K request returns a full 2K-tier image (for example 1752x2336). The earlier note that reference-guided output comes back near 1K is false on Nano Banana 3.
 - With no aspect ratio, the model keeps the input's shape for small edits but picks its own for scene changes (a stage scene came back 2720x1530 from a 2496x1664 source). Ask for the source's exact size when a result must line up with it.
 

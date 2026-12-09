@@ -24,7 +24,7 @@
 
 ## Critical parameter rules (carry-over from existing plugin constraints)
 
-- `imageSize` values are UPPERCASE on the Gemini API: `"1K"`, `"2K"`, `"4K"`, `"8K"` (Nano Banana 3). Lowercase fails silently. Nano Banana 3 also takes an exact `"<width>x<height>"` string.
+- `imageSize` values are UPPERCASE on the Gemini API: `"1K"`, `"2K"`, `"4K"`, `"8K"` (Nano Banana 3). Lowercase fails silently. Nano Banana 3 also takes an exact `"<width>x<height>"` string, at most 4096 patches of 32x32 px, each side rounded up (the 2K tier).
 - No batch parameter: `candidateCount: 2` is a free HTTP 400. One call can still return several images when the prompt asks for them (sets, cutouts, layers); each is billed.
 - v4.12.0 request fields, Nano Banana 3 only (other models return a free HTTP 400): `imageConfig.background` (`AUTO`, `TRANSPARENT`, `OPAQUE`), `imageConfig.task` (`UPSCALE`, `SVG_LAYERING`), `responseFormat.image.mimeType` (`IMAGE_PNG`, `IMAGE_JPEG`; not an `imageConfig` field), and `parts[].imageMetadata.referenceType` (`BASE_IMAGE`, `MASK`). `thinkingConfig.thinkingLevel` takes `MINIMAL`, `MEDIUM` or `HIGH` (not `LOW`).
 - Client timeout is 600 s: Google asks for 300 s or more for layer splits and for 4K or 8K at high thinking.

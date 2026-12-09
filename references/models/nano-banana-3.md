@@ -15,7 +15,7 @@ On the Gemini direct path, all verified live on 2026-12-09:
 
 - Text-to-image and image editing, up to 14 reference images (up to 4 characters, up to 10 objects)
 - All 14 aspect ratios, including 1:4, 4:1, 1:8, 8:1
-- Resolutions 1K, 2K, 4K, 8K, or an exact `WIDTHxHEIGHT` (shape within 1:8 to 8:1). No 512
+- Resolutions 1K, 2K, 4K, 8K, or an exact `WIDTHxHEIGHT` (shape within 1:8 to 8:1, at most 4096 patches of 32x32 px, each side rounded up (the 2K tier)). No 512
 - Transparent backgrounds: `imageConfig.background` `TRANSPARENT` returns an RGBA PNG
 - PNG output: `responseFormat.image.mimeType` `IMAGE_PNG`
 - Upscale task (`UPSCALE`): 1 to 14 images, images only, to 2K, 4K or 8K
@@ -37,7 +37,7 @@ Published 2026-12-08. The schema exposes only `prompt`, `image_input`, `aspect_r
 
 - **Gemini direct:** $0.0336 (1K) / $0.0504 (2K) / $0.113 (4K) / $0.3402 (8K) per image. Batch is half. Input $1.50 per million tokens, text and thinking output $7.50 per million. No free tier.
 - **Replicate:** $0.0336 / $0.0504 / $0.1134 / $0.3402 per output image.
-- **Exact sizes** are billed by area: up to 1.1 MP is 1K, up to 4.4 MP is 2K, up to 17 MP is 4K, above that 8K.
+- **Exact sizes** are billed by area: up to 1.1 MP is 1K, above that 2K. Google rejects an exact size over the 2K budget, so the 4K and 8K tiers apply only to named sizes.
 - Every returned image is billed (layers, multi-object cutouts, sets).
 
 ## Measured behavior

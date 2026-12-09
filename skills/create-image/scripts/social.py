@@ -3,8 +3,10 @@
 
 Generate images optimized for 87 placements across 16 social media platforms
 from a single prompt. v4.12.0: on gemini-nano-banana-3 (the default) placements
-of the same shape share one call, rendered at that exact shape and at least the
-2K tier, then downscaled with no crop. Other models group by Gemini's 14 ratios,
+of the same shape share one call, rendered at the largest exact size of that
+shape Google accepts (the 2K patch budget), then downscaled with no crop.
+Placements bigger than that budget (for example yt-thumb) render at 4K with
+their Gemini ratio instead. Other models group by Gemini's 14 ratios,
 generate at 4K and crop to exact platform pixels. Resizing runs through
 resize_for_platform() (ImageMagick preferred, sips+cwebp fallback).
 
@@ -40,10 +42,13 @@ from pathlib import Path
 from generate import GeminiError, image_ext, post_gemini  # noqa: E402  (sibling script)
 
 DEFAULT_MODEL = "gemini-nano-banana-3"
-DEFAULT_RESOLUTION = "4K"  # ratio path only (models without exact sizes)
+DEFAULT_RESOLUTION = "4K"  # ratio path: models without exact sizes, and shapes over PATCH_BUDGET
 EXACT_SIZE_MODELS = {"gemini-nano-banana-3"}  # render "<width>x<height>" directly
 SHAPE_TOLERANCE = 0.03  # placements within 3% of a shape share one call; the rest is a tiny crop
-MIN_GEN_AREA = 2048 * 2048  # render each shape at no less than the 2K tier, then downscale
+# Google accepts an exact size of at most 4096 patches of 32x32 px, each side rounded up
+# (the 2K tier). Probed live 2026-12-09; anything larger is a free HTTP 400.
+PATCH, PATCH_BUDGET = 32, 4096
+MAX_SHAPE = 8  # exact sizes wider than 8:1 or taller than 1:8 are a free HTTP 400 too
 OUTPUT_DIR = Path.home() / "Documents" / "creators_generated"
 
 # ---------------------------------------------------------------------------
@@ -328,11 +333,26 @@ def group_by_shape(platform_keys):
     return groups
 
 
+def _patches(width, height):
+    """32x32 px patches Google counts for an exact size, each side rounded up."""
+    return -(-width // PATCH) * -(-height // PATCH)
+
+
 def generation_size(width, height):
-    """Exact WIDTHxHEIGHT of this shape at no less than the 2K tier, so every
-    placement in the group is a downscale."""
-    scale = max(1.0, (MIN_GEN_AREA / (width * height)) ** 0.5)
-    return f"{int(width * scale)}x{int(height * scale)}"
+    """Largest exact WIDTHxHEIGHT of this shape that Google accepts, so every
+    placement in the group is a downscale. Shapes past 8:1 are clamped to 8:1
+    and the resize trims the rest. None when the placement itself is over the
+    budget: render it on the 4K ratio path instead."""
+    if _patches(width, height) > PATCH_BUDGET:
+        return None
+    ratio = min(max(width, height) / min(width, height), MAX_SHAPE)
+    # Size the short side, so a clamped 8:1 stays exact. Patches cover at least
+    # the area, so the area budget bounds the short side from above.
+    short = int((PATCH_BUDGET * PATCH * PATCH / ratio) ** 0.5) + 1
+    while _patches(round(short * ratio), short) > PATCH_BUDGET:
+        short -= 1
+    long_ = round(short * ratio)
+    return f"{long_}x{short}" if width >= height else f"{short}x{long_}"
 
 
 # ---------------------------------------------------------------------------
@@ -556,7 +576,10 @@ def cmd_generate(args):
 
     # One call per shape (exact-size models) or per Gemini ratio (others).
     if model in EXACT_SIZE_MODELS:
-        jobs = [(None, generation_size(*PLATFORMS[g[0]]["pixels"]), g) for g in group_by_shape(platform_keys)]
+        jobs = []
+        for g in group_by_shape(platform_keys):
+            size = generation_size(*PLATFORMS[g[0]]["pixels"])
+            jobs.append((None, size, g) if size else (PLATFORMS[g[0]]["ratio"], DEFAULT_RESOLUTION, g))
     else:
         jobs = [(ratio, DEFAULT_RESOLUTION, keys) for ratio, keys in sorted(group_by_ratio(platform_keys).items())]
 
@@ -738,7 +761,8 @@ def _print_platform_info(key):
     print(f"  {key}:")
     print(f"    Name:          {spec['name']}")
     print(f"    Pixels:        {w}x{h}")
-    print(f"    Generate at:   {generation_size(w, h)} on {DEFAULT_MODEL} (exact shape, no crop)")
+    exact = generation_size(w, h)
+    print(f"    Generate at:   {exact or spec['ratio'] + ' at 4K'} on {DEFAULT_MODEL}, then downscaled")
     print(f"    Other models:  {spec['ratio']} at {gen_w}x{gen_h} (4K), then cropped")
     print(f"    Notes:         {spec['notes']}")
     print()

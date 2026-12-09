@@ -31,7 +31,7 @@ Most social placements are finished assets that need text. Claude's prompt engin
 
 ## Generation Strategy
 
-**Nano Banana 3 (the default model, v4.12.0):** `social.py` groups placements whose width-to-height ratio is within 3% of each other, renders each group once at its exact shape (`WIDTHxHEIGHT`, at least the 2K tier), and downscales to every placement in the group with no crop. A group needs one API call, however odd its shape. The per-placement "generation ratio" and "trim" notes in the tables below describe the path for other models only. Check the sizes a run will use with `social.py info <key>`.
+**Nano Banana 3 (the default model, v4.12.0):** `social.py` groups placements whose width-to-height ratio is within 3% of each other, renders each group once at the largest exact size of its shape that Google accepts (`WIDTHxHEIGHT`, at most 4096 patches of 32x32 px, each side rounded up (the 2K tier)), and downscales to every placement in the group with no crop. The two placements bigger than that budget, `yt-thumb` (3840x2160) and `spotify-cover` (3000x3000), render at `4K` with their Gemini ratio instead, then downscale. A group needs one API call, however odd its shape. The per-placement "generation ratio" and "trim" notes in the tables below describe the path for other models only. Check the sizes a run will use with `social.py info <key>`.
 
 **Other models:** the three steps below still apply.
 

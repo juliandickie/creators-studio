@@ -9,16 +9,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- **The image batch scripts share `post_gemini()`.** `abtester.py`, `slides.py`, `social.py` and `brandbook.py` no longer carry their own request loops. They send the key in the `x-goog-api-key` header instead of the URL, retry HTTP 429, 500 and 503 (three attempts), and wait up to 600 s for a reply. `social.py` used to retry a 429 five times; it now follows the shared three attempts. `social.py` keeps its exact-shape request (`imageSize` `WIDTHxHEIGHT`, no `aspectRatio`).
+- **The image batch scripts share `post_gemini()`.** `abtester.py`, `slides.py`, `social.py` and `brandbook.py` no longer carry their own request loops. They send the key in the `x-goog-api-key` header instead of the URL, retry HTTP 429, 500 and 503 (three attempts), and wait up to 600 s for a reply. `social.py` used to retry a 429 five times; it now follows the shared three attempts. `social.py` keeps its exact-shape request (`imageSize` `WIDTHxHEIGHT`, no `aspectRatio`), except for shapes over Google's size budget (see Fixed).
 - **`post_gemini(raise_errors=True)`** raises `GeminiError` (the message, plus the HTTP status when there is one) instead of printing JSON and exiting, so a batch records one failed image and carries on. `generate.py`, `edit.py` and the MCP server keep the exiting behaviour.
 
 ### Fixed
 
+- **`/create-image social` works again on Nano Banana 3 for every shape.** v4.12.0 asked Google for exact sizes of about 4.2 MP, and Google rejected every placement except a square with a free HTTP 400. Google accepts an exact size of at most 4096 patches of 32x32 px, each side rounded up (the 2K tier). `generation_size()` now picks the largest size of each shape within that budget, for example 1818x2272 for `ig-feed` and 3519x1173 for `x-header`. The two placements bigger than the budget, `yt-thumb` (3840x2160) and `spotify-cover` (3000x3000), render at `4K` with their Gemini ratio and are downscaled, so each costs $0.113 instead of $0.0504. `gads-leaderboard` (728x90) is wider than the 8:1 Google allows, which v4.12.0 also sent as is; its shape is now clamped to 8:1 (5696x712) and the resize trims about 1 px.
+- **The exact-size limits in the v4.12.0 docs were wrong.** They said an exact size bills as 4K up to 17 MP and as 8K above that. Those are billing tiers for named sizes. Google rejects any exact size over the 2K budget, so an exact size bills as 1K or 2K. Corrected in `CLAUDE.md`, `gemini-models.md`, `cost-tracking.md`, `mcp-tools.md`, `social-platforms.md`, `references/models/nano-banana-3.md`, `references/providers/gemini-direct.md` and the dev note.
 - **`abtester.py` no longer stops at the first failed variation.** A failed variation keeps its place in `variations`, with `error` and a cost of 0 instead of `image_path`, so the numbers you pass to `rate` still match the styles. The script exits 1 only when every variation failed.
 - **A dropped connection no longer crashes a batch.** `post_gemini()` now reports a reset or cut-off reply as a failed request (`Connection lost: ...`) instead of an unhandled exception. It does not retry, because Google may already have billed the job.
 
 ### Added
 
+- 2 more tests in `tests/test_nano_banana_3.py` (321 in total). One checks the patch rule against every size probed live on 2026-12-09. The other checks that all 87 placements get the largest accepted size of their shape, or the 4K path when they are over the budget. The old check (area at most 2048x2048) passed while Google rejected the size.
 - 6 tests in `tests/test_batch_scripts.py` (319 in total). For each batch script, a 503 is retried, a 400 on one image does not stop the batch, and the key travels in the header.
 
 ## [4.12.0] - 2026-12-09
