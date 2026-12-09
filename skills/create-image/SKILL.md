@@ -33,7 +33,7 @@ argument-hint: "[generate|edit|cutout|layers|upscale|svg|chat|slides|social|bran
 | `/create-image slides [plan\|prompts\|generate]` | Slide deck pipeline |
 | `/create-image inspire [category]` | Browse prompt database for ideas |
 | `/create-image batch <idea> [N]` | Generate N variations (default: 3) |
-| `/create-image social <idea> --platforms <list>` | Platform-native image generation (87 sizes × 16 platforms, max-quality upload specs, exact-shape render (2K+) on Nano Banana 3 with no crop, text-rendering by default in v4.1.2+) |
+| `/create-image social <idea> --platforms <list>` | Platform-native image generation (87 sizes × 16 platforms, max-quality upload specs, exact-shape render (2K tier, 4K for the two largest) on Nano Banana 3 with no crop, text-rendering by default in v4.1.2+) |
 | `/create-image brand` | Conversational brand guide builder (learn → refine → preview → save) |
 | `/create-image asset [list\|show\|create\|delete]` | Manage persistent character/product/object references |
 | `/create-image reverse <image-path>` | Analyze image → extract 5-Component Formula prompt to recreate it |

@@ -179,15 +179,36 @@ if __name__ == "__main__":
 
 
 class TestSocialExactShapes(unittest.TestCase):
-    """v4.12.0: social placements render at their true shape, at no less than the 2K tier."""
+    """v4.12.0: social placements render at their true shape, at the largest exact size Google accepts."""
 
-    def test_same_shapes_share_a_call_and_banners_keep_their_shape(self):
+    def test_same_shapes_share_a_call(self):
         import social
         groups = social.group_by_shape(["ig-feed", "fb-portrait", "li-banner", "x-header", "ig-square"])
         self.assertIn(["ig-feed", "fb-portrait"], [sorted(g, reverse=True) for g in groups])
-        for key in ("li-banner", "x-header", "li-company-cover"):
-            w, h = social.PLATFORMS[key]["pixels"]
-            gw, gh = map(int, social.generation_size(w, h).split("x"))
-            self.assertLess(abs((gw / gh) / (w / h) - 1), 0.01)  # at most a pixel to trim
-            self.assertGreaterEqual(gw, w)                     # always a downscale
-            self.assertLessEqual(gw * gh, 2048 * 2048)         # stays in the 2K tier
+
+    def test_patch_rule_matches_the_live_probes(self):
+        # Probed on gemini-nano-banana-3, 2026-12-09. An area rule (<= 2048*2048) passes
+        # 1831x2289 and 2047x2049, and rounding to the nearest patch passes 2047x2049.
+        import social
+        passed = {"1448x1810", "2560x1000", "2048x2048", "1080x1350"}
+        failed = {"1832x2288", "1831x2289", "3547x1182", "3840x2160", "2047x2049", "1600x2624"}
+        for size in passed | failed:
+            w, h = map(int, size.split("x"))
+            self.assertEqual(social._patches(w, h) <= social.PATCH_BUDGET, size in passed, size)
+
+    def test_every_placement_gets_the_largest_accepted_size_of_its_shape(self):
+        import social
+        for key, spec in social.PLATFORMS.items():
+            w, h = spec["pixels"]
+            size = social.generation_size(w, h)
+            if size is None:  # over the budget: the 4K ratio path renders it
+                self.assertGreater(social._patches(w, h), social.PATCH_BUDGET, key)
+                continue
+            gw, gh = map(int, size.split("x"))
+            self.assertLessEqual(social._patches(gw, gh), social.PATCH_BUDGET, key)       # Google accepts it
+            self.assertTrue(gw >= w and gh >= h, key)                                    # always a downscale
+            self.assertTrue(1 / 8 <= gw / gh <= 8, key)                                  # Google's shape range
+            ratio = min(max(w, h) / min(w, h), 8)                                        # past 8:1 the resize trims
+            short, long_ = sorted((gw, gh))
+            self.assertLessEqual(abs(long_ - short * ratio), 1, key)                     # about a pixel of shape error
+            self.assertGreater(social._patches(round((short + 1) * ratio), short + 1), social.PATCH_BUDGET, key)  # largest

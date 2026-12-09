@@ -1029,6 +1029,20 @@ Opened as PR #29, CI green, awaiting merge and tag. **Handoff:** [docs/SESSION-H
 
 **Not done:** the `social.py` exact-size fix above. `skills/create-video/scripts/video_generate.py` still puts the key in the URL; it was out of scope here.
 
+### Session 35 (2026-12-09) - social.py exact sizes within Google's budget
+
+**Scope:** the `social.py` bug found in session 34 (handoff item 6), on top of branch `feat/batch-post-gemini` (PR #30). No version bump.
+
+1. Confirmed the rule with two more free probes on `gemini-nano-banana-3`. `2047x2049` fails although its area is below 2048x2048 and it rounds to 4096 patches, so the rule is not an area limit and does not round to the nearest patch. `1600x2624` (4100 patches) fails, so the cap sits between 4096 and 4099. Google's error message says the aspect ratio must be between 1:8 and 8:1, which is wrong for both.
+2. `generation_size()` now returns the largest `WIDTHxHEIGHT` of the shape within 4096 patches of 32x32 px (each side rounded up), with under a pixel of shape error. The sizes match Google's own 2K table: `ig-story` 1530x2720 (Google 1530x2720), `ig-feed` 1818x2272 (Google 1817x2272). `MIN_GEN_AREA` is gone; `PATCH` and `PATCH_BUDGET` replace it.
+3. Two of the 87 placements are over the budget: `yt-thumb` (3840x2160) and `spotify-cover` (3000x3000). Julian chose to render them at `4K` with their Gemini ratio (one call, $0.113, no crop, both are exact Gemini ratios) over a second upscale call or a local upscale. `generation_size()` returns `None` for them and `cmd_generate` puts them on the existing ratio path.
+4. Tests: `TestSocialExactShapes` checked area at most 2048x2048, which passed while Google rejected the size. It now checks the patch rule against every live probe and checks all 87 placements. `TestSocial` checks that `yt-thumb` goes out as `16:9` at `4K`. 321 tests pass.
+5. Live run, `social.py generate` with `ig-feed,x-header,yt-thumb` on `gemini-nano-banana-3`, about $0.21: 3 of 3 succeeded with no crop. Originals 1818x2272, 3519x1173 and 5440x3060; outputs 1080x1350, 1500x500 and 3840x2160. Every image opened and checked: each is composed for its own shape, the headline is whole, and a 1:1 crop of the 4K thumbnail shows real detail.
+6. `/ponytail:ponytail-review` found one more rejected shape: `gads-leaderboard` (728x90) is 8.09:1, past Google's 8:1, and its size 5695x704 is a free 400 (probed). `generation_size()` now clamps the shape to 8:1 and sizes the short side, so the clamp stays exact. The leaderboard asks for 5696x712; a live run (about $0.05) returned it and the 728x90 output looked right. The test now checks the 1:8 to 8:1 range for every placement.
+7. Corrected the v4.12.0 docs that said an exact size bills as 4K up to 17 MP and as 8K above that. Those are billing tiers for named sizes; an exact size only ever bills as 1K or 2K.
+
+**Not done:** `generate.py`, `edit.py` and the MCP server still pass an over-budget exact size straight to Google, which answers with the misleading aspect-ratio 400. A client-side check would give a clear message.
+
 ## Expansion Roadmap
 
 See `ROADMAP.md` for the full prioritized feature roadmap.

@@ -141,7 +141,7 @@ the check keeps other files from being uploaded to Google.
 | Parameter | Type | Valid values | Default | Critical notes |
 |---|---|---|---|---|
 | `aspect_ratio` | string | "1:1", "2:3", "3:2", "3:4", "4:3", "4:5", "5:4", "9:16", "16:9", "21:9", "1:4"*, "4:1"*, "1:8"*, "8:1"* | "1:1" | * = not on `gemini-2.5-flash-image` |
-| `image_size` | string | "512"*, "1K", "2K"**, "4K"**, "8K"***, "WIDTHxHEIGHT"*** | "1K" | MUST be uppercase. * = `gemini-3.1-flash-image` only. ** = Nano Banana 3, 2.1 and 2, not Lite. *** = Nano Banana 3 only |
+| `image_size` | string | "512"*, "1K", "2K"**, "4K"**, "8K"***, "WIDTHxHEIGHT"*** | "1K" | MUST be uppercase. * = `gemini-3.1-flash-image` only. ** = Nano Banana 3, 2.1 and 2, not Lite. *** = Nano Banana 3 only. `WIDTHxHEIGHT` is at most 4096 patches of 32x32 px, each side rounded up (the 2K tier), about 2048x2048; larger is a free 400 |
 | `background` | string | "AUTO", "TRANSPARENT", "OPAQUE" | "AUTO" | Nano Banana 3 only |
 | `task` | string | "UPSCALE", "SVG_LAYERING" | none | Nano Banana 3 only. Upscale takes images and no text |
 | `person_generation` | string | "ALLOW_ALL", "ALLOW_ADULT", "ALLOW_NONE" | Varies | ALLOW_ALL restricted in EU/UK |

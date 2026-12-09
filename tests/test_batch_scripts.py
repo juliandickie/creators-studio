@@ -79,8 +79,10 @@ class TestSocial(BatchCase):
                 _, bodies = self.run_batch(social.main)
             summary = json.loads((Path(d) / "social-summary.json").read_text())
         self.assertEqual((summary["succeeded"], summary["failed"]), (2, 1))
-        for body in bodies:  # v4.12.0 exact-shape path: "WxH" and no ratio
-            config = body["generationConfig"]["imageConfig"]
+        configs = [b["generationConfig"]["imageConfig"] for b in bodies]
+        # yt-thumb (3840x2160) is over the exact-size budget, so it renders at 4K with its ratio
+        self.assertEqual(configs[:2], [{"aspectRatio": "16:9", "imageSize": "4K"}] * 2)
+        for config in configs[2:]:  # the others take the exact-shape path: "WxH" and no ratio
             self.assertRegex(config["imageSize"], r"^\d+x\d+$")
             self.assertNotIn("aspectRatio", config)
 
