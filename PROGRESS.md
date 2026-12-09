@@ -1015,6 +1015,20 @@ Opened as PR #29, CI green, awaiting merge and tag. **Handoff:** [docs/SESSION-H
 
 **Not done:** Seedream 5 Pro layer decomposition is not wired, because Replicate returns only URLs and drops each layer's position and order. Video input to Nano Banana 3 is documented by Google but untested. Google's guide now teaches the Interactions API, but every feature here works on `generateContent`, so the plugin stays on it.
 
+### Session 34 (2026-12-09) - batch scripts onto post_gemini()
+
+**Scope:** open work item 2 from the 2026-12-09 handoff, on top of v4.12.0. No version bump.
+
+1. `post_gemini()` gained `raise_errors=True`. It raises `GeminiError` (message and HTTP status) instead of printing JSON and exiting. The exiting path is unchanged for `generate.py`, `edit.py` and `mcp_server.py`.
+2. `abtester.py`, `slides.py`, `social.py` and `brandbook.py` call it and dropped their own request loops, so they now send the key in the header, retry 429, 500 and 503, and wait 600 s. No script under `skills/create-image/scripts/` builds a Gemini URL with `?key=` any more. `social.py` keeps its exact-shape request.
+3. `abtester.py` used to exit on the first failed variation. It now keeps going and records the failure in that variation's slot.
+4. `post_gemini()` now reports a dropped connection (`ConnectionError`, `http.client.HTTPException`) as a failed request instead of crashing the batch. It does not retry it, because Google may already have billed the job.
+5. 6 tests in `tests/test_batch_scripts.py` (319 in total). Making `fail()` always exit fails all six.
+6. Live runs on `gemini-nano-banana-3`, about $0.45 in all, every image opened and checked: `slides.py` 2 of 2 at 1K, `abtester.py` 2 of 2 at 1K, `brandbook.py` quick tier 5 of 5 forced to 1K (it has no resolution flag) with markdown, PPTX and HTML written, and `social.py` `ig-square` 1 of 1 at 2048x2048, downscaled to 1080x1080.
+7. **Found a v4.12.0 bug in `social.py`.** Google rejects the exact size that `generation_size()` asks for on every shape except a square, with a free HTTP 400 ("outside the supported size range"). The probes fit one rule: at most 4096 patches of 32x32 px, with each side rounded up, which is the 2K budget. `1448x1810`, `2560x1000` and `2048x2048` pass, but `1832x2288`, `1831x2289`, `3547x1182` and `3840x2160` fail. `main` fails the same way, so the bug was there before this change. It is left for its own fix.
+
+**Not done:** the `social.py` exact-size fix above. `skills/create-video/scripts/video_generate.py` still puts the key in the URL; it was out of scope here.
+
 ## Expansion Roadmap
 
 See `ROADMAP.md` for the full prioritized feature roadmap.

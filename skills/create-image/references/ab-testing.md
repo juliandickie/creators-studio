@@ -23,6 +23,8 @@ python3 ${CLAUDE_SKILL_DIR}/scripts/abtester.py preferences
 python3 ${CLAUDE_SKILL_DIR}/scripts/abtester.py history
 ```
 
+If one variation fails, the others still run. The failed one keeps its place in `variations` with an `error` field and no `image_path`, so the rating numbers still match. The script exits 1 only when every variation failed.
+
 ## Variation Styles
 
 | Style | Approach | Best For |

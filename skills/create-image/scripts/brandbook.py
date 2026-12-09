@@ -17,7 +17,6 @@ import os
 import re
 import sys
 import time
-import urllib.request
 from datetime import datetime
 from pathlib import Path
 
@@ -32,14 +31,13 @@ _SCRIPT_DIR = Path(__file__).resolve().parent
 sys.path.insert(0, str(_SCRIPT_DIR))
 from pantone_lookup import get_color_specs, hex_to_rgb
 from cost_tracker import PRICING  # noqa: E402  (sibling script, single price table)
-from generate import image_ext  # noqa: E402  (sibling script)
+from generate import GeminiError, image_ext, post_gemini  # noqa: E402  (sibling script)
 
 # ---------------------------------------------------------------------------
 # Constants
 # ---------------------------------------------------------------------------
 
 DEFAULT_MODEL = "gemini-nano-banana-3"
-API_BASE = "https://generativelanguage.googleapis.com/v1beta/models"
 
 # v4.2.2: import the migration helper from plugin-root scripts/paths.py.
 _plugin_root = str(Path(__file__).resolve().parent.parent.parent.parent)
@@ -141,7 +139,6 @@ def _load_api_key(cli_key=None):
 def generate_single_image(prompt, aspect_ratio, resolution, api_key,
                           model=DEFAULT_MODEL):
     """Call Gemini API to generate a single image. Returns (bytes, error)."""
-    url = f"{API_BASE}/{model}:generateContent?key={api_key}"
     body = {
         "contents": [{"parts": [{"text": prompt}]}],
         "generationConfig": {
@@ -152,44 +149,23 @@ def generate_single_image(prompt, aspect_ratio, resolution, api_key,
             },
         },
     }
-    data = json.dumps(body).encode("utf-8")
+    try:
+        result = post_gemini(model, api_key, body, raise_errors=True)
+    except GeminiError as e:
+        return None, f"HTTP {e.status}: {str(e)[:200]}" if e.status else f"Network error: {e}"
 
-    max_retries = 3
-    for attempt in range(max_retries):
-        try:
-            req = urllib.request.Request(
-                url, data=data,
-                headers={"Content-Type": "application/json"},
-                method="POST",
-            )
-            with urllib.request.urlopen(req, timeout=180) as resp:
-                result = json.loads(resp.read().decode("utf-8"))
+    candidates = result.get("candidates", [])
+    if not candidates:
+        reason = result.get("promptFeedback", {}).get("blockReason", "No candidates")
+        return None, reason
 
-            candidates = result.get("candidates", [])
-            if not candidates:
-                reason = result.get("promptFeedback", {}).get("blockReason", "No candidates")
-                return None, reason
+    parts = candidates[0].get("content", {}).get("parts", [])
+    for part in parts:
+        if "inlineData" in part:
+            return base64.b64decode(part["inlineData"]["data"]), None
 
-            parts = candidates[0].get("content", {}).get("parts", [])
-            for part in parts:
-                if "inlineData" in part:
-                    return base64.b64decode(part["inlineData"]["data"]), None
-
-            finish_reason = candidates[0].get("finishReason", "UNKNOWN")
-            return None, f"No image in response. finishReason: {finish_reason}"
-
-        except urllib.error.HTTPError as e:
-            error_body = e.read().decode("utf-8") if e.fp else ""
-            if e.code == 429 and attempt < max_retries - 1:
-                wait = 2 ** (attempt + 1)
-                print(f"  Rate limited. Waiting {wait}s...", file=sys.stderr)
-                time.sleep(wait)
-                continue
-            return None, f"HTTP {e.code}: {error_body[:200]}"
-        except urllib.error.URLError as e:
-            return None, f"Network error: {e.reason}"
-
-    return None, "Max retries exceeded"
+    finish_reason = candidates[0].get("finishReason", "UNKNOWN")
+    return None, f"No image in response. finishReason: {finish_reason}"
 
 
 # ---------------------------------------------------------------------------

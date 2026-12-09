@@ -12,6 +12,7 @@ Usage:
 
 import argparse
 import base64
+import http.client
 import json
 import os
 import re
@@ -90,13 +91,30 @@ def image_size(data):
     return None
 
 
-def post_gemini(model, api_key, body):
+class GeminiError(Exception):
+    """A failed Gemini request. str() is the message; status is the HTTP code or None."""
+
+    def __init__(self, message, status=None):
+        super().__init__(message)
+        self.status = status
+
+
+def post_gemini(model, api_key, body, raise_errors=False):
     """POST a generateContent body and return the parsed reply.
 
     Retries HTTP 429, 500 and 503 up to 3 attempts with backoff. On any other
     failure it prints a JSON error to stdout and exits, like the rest of the
-    CLI scripts (mcp_server.py turns that into a tool error).
+    CLI scripts (mcp_server.py turns that into a tool error). With
+    raise_errors=True it raises GeminiError instead, so a batch script can
+    record one failed image and carry on with the rest.
     """
+    def fail(message, status=None):
+        if raise_errors:
+            raise GeminiError(message, status)
+        print(json.dumps({"error": True, "status": status, "message": message} if status
+                         else {"error": True, "message": message}))
+        sys.exit(1)
+
     url = f"{API_BASE}/{model}:generateContent"
     data = json.dumps(body).encode("utf-8")
     headers = {"Content-Type": "application/json", "x-goog-api-key": api_key}
@@ -115,16 +133,15 @@ def post_gemini(model, api_key, body):
                 time.sleep(wait)
                 continue
             if e.code == 400 and "FAILED_PRECONDITION" in error_body:
-                print(json.dumps({"error": True, "status": 400, "message": "Billing not enabled. Enable billing at https://aistudio.google.com/apikey"}))
-                sys.exit(1)
-            print(json.dumps({"error": True, "status": e.code, "message": error_body}))
-            sys.exit(1)
+                fail("Billing not enabled. Enable billing at https://aistudio.google.com/apikey", 400)
+            fail(error_body, e.code)
         except urllib.error.URLError as e:
-            print(json.dumps({"error": True, "message": str(e.reason)}))
-            sys.exit(1)
+            fail(str(e.reason))
         except TimeoutError:
-            print(json.dumps({"error": True, "message": "No reply from Google within 600 seconds."}))
-            sys.exit(1)
+            fail("No reply from Google within 600 seconds.")
+        except (ConnectionError, http.client.HTTPException) as e:
+            # Not retried: Google may already have run (and billed) the job.
+            fail(f"Connection lost: {e!r}")
 
 
 def resolve_api_key(cli_key=None):
