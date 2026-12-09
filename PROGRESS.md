@@ -1011,6 +1011,8 @@ Landed as PR #27 (`5ab7174`), released v4.11.1, installed plugin updated to 4.11
 11. Docs: new model references `nano-banana-3.md`, `seedream-5-lite.md` and `seedream-5-pro.md`. The open item "pin the Nano Banana 2.1 model cards" from the 2026-12-07 handoff is done.
 12. 313 tests pass (289 before this release).
 
+Opened as PR #29, CI green, awaiting merge and tag. **Handoff:** [docs/SESSION-HANDOFF-2026-12-09-nano-banana-3.md](docs/SESSION-HANDOFF-2026-12-09-nano-banana-3.md). **Findings:** [docs/dev-notes/2026-12-09-nano-banana-3-and-seedream-5-findings.md](docs/dev-notes/2026-12-09-nano-banana-3-and-seedream-5-findings.md).
+
 **Not done:** Seedream 5 Pro layer decomposition is not wired, because Replicate returns only URLs and drops each layer's position and order. Video input to Nano Banana 3 is documented by Google but untested. Google's guide now teaches the Interactions API, but every feature here works on `generateContent`, so the plugin stays on it.
 
 ## Expansion Roadmap
