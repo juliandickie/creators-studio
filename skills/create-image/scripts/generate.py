@@ -5,21 +5,23 @@ Generate images via Gemini REST API when MCP is unavailable.
 Uses only Python stdlib (no pip dependencies).
 
 Usage:
-    generate.py --prompt "a cat in space" [--aspect-ratio 16:9] [--resolution 1K]
+    generate.py --prompt "a cat in space" [--aspect-ratio 16:9] [--resolution 1K|2K|4K|8K|WIDTHxHEIGHT]
                 [--model MODEL] [--api-key KEY] [--thinking LEVEL] [--image-only]
+                [--background transparent] [--format png] [--task svg]
 """
 
 import argparse
 import base64
 import json
 import os
+import re
 import sys
 import time
 import urllib.request
 from datetime import datetime
 from pathlib import Path
 
-DEFAULT_MODEL = "gemini-nano-banana-2.1"
+DEFAULT_MODEL = "gemini-nano-banana-3"
 DEFAULT_RESOLUTION = "2K"  # Must be uppercase -- lowercase values are silently rejected by the API
 DEFAULT_RATIO = "1:1"
 OUTPUT_DIR = Path.home() / "Documents" / "creators_generated"
@@ -27,7 +29,17 @@ API_BASE = "https://generativelanguage.googleapis.com/v1beta/models"
 
 VALID_RATIOS = {"1:1", "16:9", "9:16", "4:3", "3:4", "2:3", "3:2",
                 "4:5", "5:4", "1:4", "4:1", "1:8", "8:1", "21:9"}
-VALID_RESOLUTIONS = {"512", "1K", "2K", "4K"}
+# 512 only on gemini-3.1-flash-image; 8K and exact WIDTHxHEIGHT only on
+# gemini-nano-banana-3. Google rejects the wrong pairing with a free HTTP 400.
+VALID_RESOLUTIONS = {"512", "1K", "2K", "4K", "8K"}
+EXACT_SIZE = re.compile(r"^[1-9]\d*x[1-9]\d*$")
+BACKGROUNDS = ("auto", "transparent", "opaque")  # nano-banana-3 only
+OUTPUT_FORMATS = {"png": "IMAGE_PNG", "jpeg": "IMAGE_JPEG"}
+TASKS = {"upscale": "UPSCALE", "svg": "SVG_LAYERING"}  # nano-banana-3 only
+
+
+def valid_resolution(resolution):
+    return resolution in VALID_RESOLUTIONS or bool(EXACT_SIZE.match(resolution))
 
 # v3.6.3: MIME type detection for --reference-image inputs. Gemini
 # image generation accepts PNG/JPEG/WebP/GIF reference images as
@@ -50,6 +62,8 @@ def image_ext(data):
         return ".jpg"
     if data[:4] == b"RIFF" and data[8:12] == b"WEBP":
         return ".webp"
+    if data.lstrip()[:5] in (b"<?xml", b"<svg ", b"<svg>"):
+        return ".svg"
     return ".png"
 
 
@@ -66,7 +80,9 @@ def post_gemini(model, api_key, body):
     for attempt in range(3):
         req = urllib.request.Request(url, data=data, headers=headers, method="POST")
         try:
-            with urllib.request.urlopen(req, timeout=120) as resp:
+            # Google bills a job the client gave up on; layer splits and 4K/8K at
+            # high thinking can take minutes (its guide asks for 300 s or more).
+            with urllib.request.urlopen(req, timeout=600) as resp:
                 return json.loads(resp.read().decode("utf-8"))
         except urllib.error.HTTPError as e:
             error_body = e.read().decode("utf-8") if e.fp else ""
@@ -82,6 +98,9 @@ def post_gemini(model, api_key, body):
             sys.exit(1)
         except urllib.error.URLError as e:
             print(json.dumps({"error": True, "message": str(e.reason)}))
+            sys.exit(1)
+        except TimeoutError:
+            print(json.dumps({"error": True, "message": "No reply from Google within 600 seconds."}))
             sys.exit(1)
 
 
@@ -132,8 +151,18 @@ def _read_reference_image(path):
 
 def generate_image(prompt, model, aspect_ratio, resolution, api_key,
                    thinking_level=None, image_only=False,
-                   reference_images=None, history=None):
+                   reference_images=None, history=None,
+                   background=None, output_format=None, task=None, mask=None,
+                   prefix="banana"):
     """Call Gemini API to generate an image.
+
+    v4.12.0 (Nano Banana 3): `background` (auto/transparent/opaque),
+    `output_format` (png/jpeg), `task` (upscale/svg) and `mask` (a binary PNG;
+    white is editable, the first reference image is the base). `aspect_ratio`
+    and `resolution` may be None to let the model match the input image. Every
+    final image in the reply is saved: layers, multi-object cutouts and SVG
+    plus its PNG preview come back as several parts. `path` is the first file
+    and `paths` lists all of them, in the order Google returned them.
 
     v4.11.0: `history` is an optional list of earlier turns for multi-turn
     editing (the MCP chat tool). It is sent before this turn, and on success
@@ -151,13 +180,17 @@ def generate_image(prompt, model, aspect_ratio, resolution, api_key,
     generate a fresh frame that matches the character and wardrobe of
     a previous storyboard frame without locking the composition.
     """
-    modalities = ["IMAGE"] if image_only else ["TEXT", "IMAGE"]
+    modalities = ["IMAGE"] if image_only or task else ["TEXT", "IMAGE"]
 
     # Build the parts list. Text prompt first, then reference images.
     # Ordering matters for Gemini: the text prompt establishes the
     # generation intent, and the reference images provide visual
-    # anchors the model can draw from.
-    user_parts = [{"text": prompt}]
+    # anchors the model can draw from. Upscale takes images only: Google
+    # rejects any text part with HTTP 400.
+    user_parts = [{"text": prompt}] if prompt else []
+    if mask and not reference_images:
+        print(json.dumps({"error": True, "message": "A mask needs the image it applies to."}))
+        sys.exit(1)
     if reference_images:
         if len(reference_images) > MAX_REFERENCE_IMAGES:
             print(json.dumps({
@@ -168,44 +201,50 @@ def generate_image(prompt, model, aspect_ratio, resolution, api_key,
                 ),
             }))
             sys.exit(1)
-        for ref_path in reference_images:
+        for i, ref_path in enumerate(reference_images):
             b64, mime = _read_reference_image(ref_path)
-            user_parts.append({"inlineData": {"mimeType": mime, "data": b64}})
+            part = {"inlineData": {"mimeType": mime, "data": b64}}
+            if mask and i == 0:
+                part["imageMetadata"] = {"referenceType": "BASE_IMAGE"}
+            user_parts.append(part)
+        if mask:
+            b64, mime = _read_reference_image(mask)
+            user_parts.append({"inlineData": {"mimeType": mime, "data": b64},
+                               "imageMetadata": {"referenceType": "MASK"}})
 
+    image_config = {
+        "aspectRatio": aspect_ratio,
+        "imageSize": resolution,
+        "background": background.upper() if background else None,
+        "task": TASKS[task] if task else None,
+    }
+    generation_config = {"responseModalities": modalities}
+    if any(image_config.values()):
+        generation_config["imageConfig"] = {k: v for k, v in image_config.items() if v}
+    if output_format:
+        generation_config["responseFormat"] = {"image": {"mimeType": OUTPUT_FORMATS[output_format]}}
+    if thinking_level:
+        generation_config["thinkingConfig"] = {"thinkingLevel": thinking_level}
     body = {
         "contents": (history or []) + [{"role": "user", "parts": user_parts}],
-        "generationConfig": {
-            "responseModalities": modalities,
-            "imageConfig": {
-                "aspectRatio": aspect_ratio,
-                "imageSize": resolution,
-            },
-        },
+        "generationConfig": generation_config,
     }
-
-    if thinking_level:
-        body["generationConfig"]["thinkingConfig"] = {"thinkingLevel": thinking_level}
 
     result = post_gemini(model, api_key, body)
 
-    # Extract image from response
+    # Extract images from response
     candidates = result.get("candidates", [])
     if not candidates:
         finish_reason = result.get("promptFeedback", {}).get("blockReason", "UNKNOWN")
         print(json.dumps({"error": True, "message": f"No candidates returned. Reason: {finish_reason}"}))
         sys.exit(1)
 
-    parts = candidates[0].get("content", {}).get("parts", [])
-    image_data = None
-    text_response = ""
+    # Thought parts can hold interim draft images; only final parts are output.
+    parts = [p for p in candidates[0].get("content", {}).get("parts", []) if not p.get("thought")]
+    images = [base64.b64decode(p["inlineData"]["data"]) for p in parts if "inlineData" in p]
+    text_response = "".join(p["text"] for p in parts if "text" in p)
 
-    for part in parts:
-        if "inlineData" in part:
-            image_data = part["inlineData"]["data"]
-        elif "text" in part:
-            text_response = part["text"]
-
-    if not image_data:
+    if not images:
         finish_reason = candidates[0].get("finishReason", "UNKNOWN")
         print(json.dumps({"error": True, "message": f"No image in response. finishReason: {finish_reason}"}))
         sys.exit(1)
@@ -213,23 +252,25 @@ def generate_image(prompt, model, aspect_ratio, resolution, api_key,
     if history is not None:
         history += [{"role": "user", "parts": user_parts}, candidates[0]["content"]]
 
-    # Save image
+    # Save images
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
     timestamp = datetime.now().strftime("%Y%m%d_%H%M%S_%f")
-    image_bytes = base64.b64decode(image_data)
-    filename = f"banana_{timestamp}{image_ext(image_bytes)}"
-    output_path = (OUTPUT_DIR / filename).resolve()
-
-    with open(output_path, "wb") as f:
-        f.write(image_bytes)
+    paths = []
+    for i, image_bytes in enumerate(images):
+        suffix = f"_{i}" if len(images) > 1 else ""
+        output_path = (OUTPUT_DIR / f"{prefix}_{timestamp}{suffix}{image_ext(image_bytes)}").resolve()
+        output_path.write_bytes(image_bytes)
+        paths.append(str(output_path))
 
     result_dict = {
-        "path": str(output_path),
+        "path": paths[0],
         "model": model,
         "aspect_ratio": aspect_ratio,
         "resolution": resolution,
         "text": text_response,
     }
+    if len(paths) > 1:
+        result_dict["paths"] = paths
     if reference_images:
         result_dict["reference_images"] = list(reference_images)
         result_dict["reference_count"] = len(reference_images)
@@ -252,11 +293,14 @@ def main():
     parser = argparse.ArgumentParser(description="Generate images via Gemini REST API")
     parser.add_argument("--prompt", required=True, help="Image generation prompt")
     parser.add_argument("--aspect-ratio", default=DEFAULT_RATIO, help=f"Aspect ratio (default: {DEFAULT_RATIO})")
-    parser.add_argument("--resolution", default=DEFAULT_RESOLUTION, help=f"Resolution: 1K, 2K, 4K; 512 only with --model gemini-3.1-flash-image (default: {DEFAULT_RESOLUTION})")
+    parser.add_argument("--resolution", default=DEFAULT_RESOLUTION, help=f"1K, 2K, 4K, 8K or exact WIDTHxHEIGHT such as 1080x1350 (8K and exact sizes need gemini-nano-banana-3; 512 only on gemini-3.1-flash-image; default: {DEFAULT_RESOLUTION})")
     parser.add_argument("--model", default=DEFAULT_MODEL, help=f"Model ID (default: {DEFAULT_MODEL})")
     parser.add_argument("--api-key", default=None, help="Google AI API key (or set GOOGLE_AI_API_KEY env)")
-    parser.add_argument("--thinking", default=None, choices=["minimal", "medium", "high"], help="Thinking level (medium only on gemini-nano-banana-2.1)")
+    parser.add_argument("--thinking", default=None, choices=["minimal", "medium", "high"], help="Thinking level (medium needs gemini-nano-banana-3 or 2.1)")
     parser.add_argument("--image-only", action="store_true", help="Return image only (no text)")
+    parser.add_argument("--background", default=None, choices=BACKGROUNDS, help="transparent returns an RGBA PNG (gemini-nano-banana-3)")
+    parser.add_argument("--format", dest="output_format", default=None, choices=sorted(OUTPUT_FORMATS), help="Output file format (default: JPEG, or PNG when transparent)")
+    parser.add_argument("--task", default=None, choices=["svg"], help="svg: a layered, editable SVG plus a PNG preview (gemini-nano-banana-3)")
     parser.add_argument(
         "--reference-image", nargs="+", default=None,
         help=(
@@ -280,8 +324,8 @@ def main():
         print(json.dumps({"error": True, "message": f"Invalid aspect ratio '{args.aspect_ratio}'. Valid: {sorted(VALID_RATIOS)}"}))
         sys.exit(1)
 
-    if args.resolution not in VALID_RESOLUTIONS:
-        print(json.dumps({"error": True, "message": f"Invalid resolution '{args.resolution}'. Valid: {sorted(VALID_RESOLUTIONS)}"}))
+    if not valid_resolution(args.resolution):
+        print(json.dumps({"error": True, "message": f"Invalid resolution '{args.resolution}'. Valid: {sorted(VALID_RESOLUTIONS)} or WIDTHxHEIGHT"}))
         sys.exit(1)
 
     api_key = resolve_api_key(args.api_key)
@@ -310,6 +354,9 @@ def main():
         thinking_level=args.thinking,
         image_only=args.image_only,
         reference_images=args.reference_image,
+        background=args.background,
+        output_format=args.output_format,
+        task=args.task,
     )
     print(json.dumps(result, indent=2))
 
