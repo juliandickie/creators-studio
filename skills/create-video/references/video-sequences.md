@@ -135,7 +135,7 @@ python3 ${CLAUDE_SKILL_DIR}/scripts/video_sequence.py storyboard \
 # Only regenerates shot 3's start and (optionally) end frames.
 ```
 
-**Cost:** N shots × 2 frames × $0.0504 ≈ $0.50 for 5 shots (Nano Banana 2.1 at 2K). Shots with `use_veo_interpolation=true` only need the start frame, saving $0.05 each.
+**Cost:** N shots × 2 frames × $0.0504 ≈ $0.50 for 5 shots (Nano Banana 3 at 2K). Shots with `use_veo_interpolation=true` only need the start frame, saving $0.05 each.
 
 ### Stage 3: Review (Free - the approval gate, mandatory in v3.6.3+)
 

@@ -22,9 +22,12 @@ Specifically:
   rule was already in the official guide.
 - **`../dev-docs/google-nano-banana-2-llms.md`** is the Replicate model card
   confirming the Replicate `google/nano-banana-2` is the same Gemini 3.1 Flash
-  Image model as the direct Gemini API path. Since v4.11.0 both paths use
-  Nano Banana 2.1 instead; its model cards are not pinned in `dev-docs/` yet,
-  so read `references/models/nano-banana-2.1.md` and its linked Google pages.
+  Image model as the direct Gemini API path. Since v4.12.0 both paths use
+  Nano Banana 3 instead. Its sources are pinned too: read
+  `../dev-docs/nano-banana-3-image-generation-guide.md` (Google's December
+  2026 guide) and `../dev-docs/google-nano-banana-3-llms.md` first, then
+  `references/models/nano-banana-3.md` and
+  `docs/dev-notes/2026-12-09-nano-banana-3-and-seedream-5-findings.md`.
 - **`../dev-docs/elevenlabs-best-practices.md`** is the condensed ElevenLabs
   prompt-engineering guide - consult before tuning narration tags or voice
   design prompts.
@@ -50,9 +53,10 @@ This repo follows the official Claude Code plugin layout:
 - `skills/create-image/` -- The main skill (SKILL.md + references + scripts)
 - `agents/` -- Subagents (brief-constructor)
 
-## Model status (checked 2026-12-07 against Google's deprecations page)
+## Model status (checked 2026-12-09 against Google's models list; deprecations page read 2026-12-07)
 
-- `gemini-nano-banana-2.1` - **Active default** (v4.11.0+). Nano Banana 2.1. 1K/2K/4K, no 512, no free tier. Verified live 2026-12-07.
+- `gemini-nano-banana-3` - **Active default** (v4.12.0+). Nano Banana 3, GA since 2026-12-08, no free tier, same price as 2.1 up to 4K. 1K/2K/4K/8K, exact `WIDTHxHEIGHT` sizes, no 512. Only it can do transparent backgrounds, cutouts, layer splits, upscale, SVG layering and mask edits; other models answer these with a free 400. Verified live 2026-12-09.
+- `gemini-nano-banana-2.1` - **Active alternative.** Same price, 1K/2K/4K, no 512, none of the Nano Banana 3 features. Selectable with `--model` or the MCP `model` argument.
 - `gemini-3.1-flash-image` - **Active.** Nano Banana 2 GA. The only model with 512. About twice the 2.1 price.
 - `gemini-3.1-flash-lite-image` - **Active.** Nano Banana 2 Lite. 1K only, fastest. Google's replacement for 2.5 Flash Image.
 - `gemini-2.5-flash-image` - **Retiring.** Shuts down 2027-03-15. No script pins it.
@@ -97,20 +101,20 @@ This repo follows the official Claude Code plugin layout:
 | `skills/create-image/references/gemini-models.md` | Model roster, routing table, resolution tables, input limits. Update when Google releases new models. |
 | `skills/create-image/references/prompt-engineering.md` | The prompt construction system: 5-component formula, 11 domain modes, PEEL strategy, brand guide integration. Update when Google publishes new guidance. |
 | `skills/create-image/references/mcp-tools.md` | MCP tool parameter reference. Update when Google changes the API. |
-| `skills/create-image/references/replicate.md` | Replicate backend API reference (`google/nano-banana-2.1` since v4.11.0). |
+| `skills/create-image/references/replicate.md` | Replicate backend API reference (`google/nano-banana-3` since v4.12.0; also 2.1 and Seedream 5). |
 | `skills/create-image/references/presets.md` | Brand Style Guide schema (17 fields, 8 optional for brand guides). |
 | `skills/create-image/references/social-platforms.md` | **v4.1.2+** 87 image placement specs across 16 platforms (restored Pinterest/Threads/Snapchat/Google Ads/Spotify + added Telegram/Signal/WhatsApp/ManyChat/BlueSky). Max-quality upload dimensions. Loaded by `/create-image social`. |
 | `skills/create-video/references/social-platforms.md` | **v4.1.2+ (NEW)** 37 video placement specs across 14 platforms with `duration_min_s` and `duration_max_s` per placement. Data-only reference in v4.1.2; consumed by `/create-video social` (planned v4.2.0). BlueSky specs best-guess; Signal and ManyChat have no native video. |
 | `skills/create-image/references/brand-builder.md` | Brand guide creation flow (learn → refine → preview → save). Loaded by `/create-image brand`. |
-| `skills/create-image/scripts/social.py` | Social media batch generation (generate, list, info). Groups by ratio to avoid duplicate API calls. |
+| `skills/create-image/scripts/social.py` | Social media batch generation (generate, list, info). **v4.12.0:** on `gemini-nano-banana-3` it groups placements of the same shape (within 3%), renders each group once at its exact `WIDTHxHEIGHT` (at least the 2K tier) and downscales, so nothing is cropped. Other models still group by Gemini ratio, render at 4K and crop. |
 | `skills/create-image/references/setup.md` | Setup, install, update, status, sharing guide. Loaded on demand by `/create-image setup/status/update`. |
 | `skills/create-image/presets/*.json` | 12 example brand guide presets. Copy to `~/.creators-studio/presets/` (v4.2.2+; auto-migrates from `~/.banana/presets/`). |
 | `skills/create-image/scripts/slides.py` | Slide deck batch generation (generate, estimate, template subcommands). |
-| `skills/create-image/scripts/generate.py` | Direct Gemini API generation, and the shared Gemini helpers: `post_gemini()` (retries 429/500/503, key in the `x-goog-api-key` header), `resolve_api_key()`, `image_ext()` (file extension from image bytes; Gemini returns JPEG). v4.11.0: up to 14 `--reference-image`, optional `history` for multi-turn. Uses urllib.request (stdlib). |
-| `skills/create-image/scripts/mcp_server.py` | **v4.11.0** The plugin's own image MCP server (stdio JSON-RPC, stdlib only), registered in `.claude-plugin/plugin.json` `mcpServers` (v4.11.1+). Tools: `generate_image`, `edit_image`, `chat` (multi-turn, keeps thoughtSignature parts), `describe_image` (text model, `gemini-4-neon`). Wraps `generate.py`/`edit.py`; captures their stdout errors as `isError` results. Replaced `@ycse/nanobanana-mcp`. |
-| `skills/create-image/scripts/edit.py` | Direct Gemini API fallback for editing. Uses urllib.request (stdlib). |
-| `skills/create-image/scripts/replicate_generate.py` | Replicate API fallback for generation. Uses urllib.request (stdlib). |
-| `skills/create-image/scripts/replicate_edit.py` | Replicate API fallback for editing. Uses urllib.request (stdlib). |
+| `skills/create-image/scripts/generate.py` | Direct Gemini API generation, and the shared Gemini helpers: `post_gemini()` (retries 429/500/503, key in the `x-goog-api-key` header), `resolve_api_key()`, `image_ext()` (file extension from image bytes; Gemini returns JPEG). v4.11.0: up to 14 `--reference-image`, optional `history` for multi-turn. **v4.12.0:** `--background transparent`, `--format png`, `--task svg`, 8K and exact `WIDTHxHEIGHT` sizes, `--thinking minimal\|medium\|high`; every image in a reply is saved; client timeout 600 s. Uses urllib.request (stdlib). |
+| `skills/create-image/scripts/mcp_server.py` | **v4.11.0** The plugin's own image MCP server (stdio JSON-RPC, stdlib only), registered in `.claude-plugin/plugin.json` `mcpServers` (v4.11.1+). Tools: `generate_image`, `edit_image`, `chat` (multi-turn, keeps thoughtSignature parts), `describe_image` (text model, `gemini-4-neon`); **v4.12.0** adds `cutout_objects`, `split_layers`, `upscale_image` and the parameters `background`, `output_format`, `svg` (generate) and `mask_path` (edit). Every tool returns all saved files in `paths`. Wraps `generate.py`/`edit.py`; captures their stdout errors as `isError` results. Replaced `@ycse/nanobanana-mcp`. |
+| `skills/create-image/scripts/edit.py` | Direct Gemini API fallback for editing. **v4.12.0:** `--mask` (masked edit), `--cutout OBJECT...`, `--layers ELEMENT...`, `--task upscale`, `--background`, `--format`, 8K and exact sizes; saves every returned image. Uses urllib.request (stdlib). |
+| `skills/create-image/scripts/replicate_generate.py` | Replicate API fallback for generation. **v4.12.0:** one table-driven `run()` for `google/nano-banana-3` (default), `google/nano-banana-2.1`, `bytedance/seedream-5-lite` (`--max-images` up to 15) and `bytedance/seedream-5-pro`. It checks each model's inputs before the paid call, polls for up to 600 s through transient errors, and reports the paid URLs if a download fails. Uses urllib.request (stdlib). |
+| `skills/create-image/scripts/replicate_edit.py` | Replicate API fallback for editing. **v4.12.0:** a thin wrapper over `replicate_generate.run()`; the edited image goes first in `image_input`. Takes `--model` (same four models) and `--transparent`. Uses urllib.request (stdlib). |
 | `skills/create-image/references/asset-registry.md` | How to detect, load, and use persistent assets in generation. |
 | `skills/create-image/references/reverse-prompt.md` | Image → 5-Component Formula prompt extraction methodology. |
 | `skills/create-image/references/brand-book.md` | Brand book generator guide (tiers, formats, color specs). |
@@ -133,7 +137,7 @@ This repo follows the official Claude Code plugin layout:
 | `skills/create-image/scripts/batch.py` | CSV batch workflow parser with cost estimates. |
 | `skills/create-image/scripts/vectorize.py` | **v4.1.0** Raster → SVG vectorization via Recraft Vectorize on Replicate ($0.01/call). Cross-skill imports `_replicate_backend.py` from `skills/create-video/scripts/`. Pre-flight size validation, poll loop, SVG download. |
 | `skills/create-image/references/vectorize.md` | **v4.1.0** Reference for `/create-image vectorize`: canonical workflow, best-practice vectorization prompts, model constraints (5 MB / 16 MP / 256-4096 px), cost model, troubleshooting. Authoritative source: `dev-docs/recraft-ai-recraft-vectorize-llms.md`. |
-| `skills/create-image/scripts/cost_tracker.py` | Cost logging and summaries (log, summary, today, estimate). |
+| `skills/create-image/scripts/cost_tracker.py` | Cost logging and summaries (log, summary, today, estimate). **v4.12.0:** Nano Banana 3 prices (1K to 8K, Google and Replicate), Seedream 5 Lite (per image) and Pro (per size), exact `WIDTHxHEIGHT` sizes mapped to a tier by area (`_size_tier()`), and `log --count N` for calls that return several billed images. |
 | `skills/create-image/scripts/setup_mcp.py` | MCP + Replicate key configuration. Stores keys in `~/.creators-studio/config.json` (v4.2.2+; auto-migrates from `~/.banana/config.json`). |
 | `skills/create-image/scripts/validate_setup.py` | Installation and setup verification checks. |
 | `skills/create-image/references/cost-tracking.md` | Pricing table, free tier limits, usage tracking guide. |
@@ -166,9 +170,11 @@ This repo follows the official Claude Code plugin layout:
 | `scripts/registry/models.json` | **v4.2.0 expanded in v4.2.1** - Single-source-of-truth model registry: 13 canonical models across image/video/music families. v4.2.0 seeded 6 models; v4.2.1 added VEO 3.1 (Lite/Fast/Standard), Lyria family (2, 3, 3-Pro), and ElevenLabs Music (with `(direct)` sentinel slug). v4.2.1 also corrected Kling v3 + v3 Omni pricing (the v4.2.0 `per_second: 0.02` was carried from an outdated source). `family_defaults.music = elevenlabs-music`. |
 | `scripts/registry/registry.py` | **v4.2.0** Registry loader + typed query API (`load_registry()`, `get_model()`, `models_by_family()`, `providers_for_model()`, `family_default()`, `validate()`). Stdlib only. |
 | `scripts/routing.py` | **v4.2.0** Two-stage routing: (1) `resolve_model()` - explicit `--model` > config `defaults.<family>_model` > registry `family_defaults[family]`. (2) `resolve_provider()` - explicit `--provider` > config `defaults.<family>` > `default_provider` > first-with-configured-api-key in registry insertion order. |
-| `tests/test_*.py` | **v4.2.0** Test suite (stdlib `unittest`, zero pip deps, 269 tests). Run with `python3 -m unittest discover tests`. HTTP mocked via `urllib.request.urlopen` patch; no network required. Fixtures at `tests/fixtures/*.json`. |
+| `tests/test_*.py` | **v4.2.0** Test suite (stdlib `unittest`, zero pip deps, 313 tests). Run with `python3 -m unittest discover tests`. HTTP mocked via `urllib.request.urlopen` patch; no network required. Fixtures at `tests/fixtures/*.json`. |
 | `references/providers/replicate.md` | **v4.2.0** Provider reference: auth, polling, Cloudflare User-Agent rule, 6-value status enum, pricing modes. Provider references live at plugin-root to be shared across skills. |
 | `references/models/*.md` | **v4.2.0** Per-model references (capabilities, prompt quirks, constraints, authoritative source). Follow-up to sub-project A - initial references seeded from the existing `skills/create-*/references/*-models.md` files as they're migrated. |
+| `references/models/nano-banana-3.md`, `seedream-5-lite.md`, `seedream-5-pro.md` | **v4.12.0** Reference pages for the image default and the two Seedream 5 models on Replicate (capabilities, constraints, prices, quirks). Source: `docs/dev-notes/2026-12-09-nano-banana-3-and-seedream-5-findings.md`. Registered in `scripts/registry/models.json`; `nano-banana-3` is the image `family_defaults` model. |
+| `docs/dev-notes/2026-12-09-nano-banana-3-and-seedream-5-findings.md` | **2026-12-09** Live API facts for Nano Banana 3 and Seedream 5: request fields, prices, limits, prompt-driven features, the blind split test. Source of truth for v4.12.0. Corrects the 2026-12-07 note on PNG output. |
 | `references/models/pixverse-v6.md` | **2026-04-27** PixVerse V6 reference (Replicate `pixverse/pixverse-v6`). 4-tier resolution pricing (360p/540p/720p/1080p × audio toggle), up to 15s output, native multilingual text-in-video, multi-shot via `generate_multi_clip_switch` boolean (different shape from Kling's `multi_prompt` array). Registered in `scripts/registry/models.json` and `cost_tracker.py` PRICING dict; backend wiring (canonical-param translation in `_replicate.py`) deferred. Source: `dev-docs/pixverse-pixverse-v6-llms.md`. |
 | `scripts/paths.py` | **v4.2.2** Single source of truth for the user state directory. Exposes `creators_studio_dir()` (returns `~/.creators-studio/`, auto-migrating from `~/.banana/` via `shutil.copytree(symlinks=True)` on first call) plus 8 convenience accessors (`config_path`, `costs_path`, `presets_dir`, `history_dir`, `assets_dir`, `ab_preferences_path`, `ab_history_dir`, `analytics_path`). Migration is COPY (not move) - old dir preserved for safety. Plus `migration_status()` for `validate_setup.py --check-migration`. Stdlib only. Tests at `tests/test_paths.py` cover all four state-graph corners. |
 | `scripts/dev/publish.sh` | Bash helper for the everyday PR flow: derives a kebab-case branch name from the commit title, stages tracked files only (`git add -u`, never `-A`), commits with the Co-Authored-By trailer, pushes, opens a `gh` PR. Rolls local main back to `origin/main` if the user accidentally committed there. Stdlib bash only - needs `git` + `gh`. See "Publishing changes" section above. |
@@ -194,7 +200,7 @@ Previous floor was 3.6+, inherited from the 2023-era `banana-claude` fork. That 
 
 - `imageSize` parameter values must be UPPERCASE on the Gemini API: "1K", "2K", "4K". Lowercase fails silently.
 - **Vertex AI uses lowercase `"4k"` for VEO `resolution`**, while the Gemini API and the plugin's existing image-gen scripts use uppercase `"4K"`. `_vertex_backend.build_vertex_request_body()` normalizes `"4K" → "4k"` at the request boundary so callers can keep using the uppercase convention. Don't change the plugin convention.
-- Gemini generates ONE image per API call. There is no batch parameter.
+- One Gemini call returns one image unless the prompt or task asks for several: layer splits, multi-object cutouts, SVG plus preview and "N separate images" sets come back as several image parts in one reply (v4.12.0, Nano Banana 3). `candidateCount` above 1 is a free HTTP 400.
 - No negative prompt parameter exists. Use semantic reframing in the prompt.
 - `responseModalities` must explicitly include "IMAGE" or the API returns text only.
 - **Describe the scene, don't list keywords.** Gemini 3.1's core strength is narrative understanding - prose beats tag lists. (Google's official Gemini 3.1 Flash Image prompting guide, verified 2026-04-15.)
@@ -203,6 +209,16 @@ Previous floor was 3.6+, inherited from the 2023-era `banana-claude` fork. That 
 - NEVER mention "logo" in Presentation mode prompts -- the model generates unwanted logo artifacts. Describe the area as "clean negative space" instead. Logos are composited in presentation software.
 - Brand Style Guide fields in presets are optional -- old presets without them continue to work.
 - Fallback chain: the plugin's image MCP server (primary; same code as generate.py/edit.py) -> Direct Gemini API scripts -> Replicate.
+- **v4.12.0 features that need `gemini-nano-banana-3`.** Transparent backgrounds, cutouts, layers, upscale, SVG layering, masks, 8K and exact `WIDTHxHEIGHT` sizes work only on it. Nano Banana 2.1 and the other models return a free HTTP 400, so check the model before blaming the prompt. The registry and the SKILL.md routing table say the same.
+- **v4.12.0 upscale takes images only.** `imageConfig.task: UPSCALE` with a text part is a free 400. 8K needs a 2K-tier input; with no size the default is 2K.
+- **v4.12.0 layers ask for the source's exact shape, capped at the 2K tier.** Every returned layer is billed as an image, and with no shape the model may pick its own. Layer 0 is a redrawn background, so pixels outside the removed objects can shift.
+- **v4.12.0 SVG layering is for flat artwork.** On a photo it recomposes the scene (the cup came back twice as large). Use `split_layers` for photos. ImageMagick renders the SVG wrongly; Chrome renders it correctly.
+- **v4.12.0 transparency prompts describe only the subject.** Never write "checkerboard", "white background" or "solid background", even to forbid them. They leave fringes. Say how see-through glass, smoke and steam should be.
+- **v4.12.0 exact sizes bill by area tier.** Up to 1.1 MP is 1K, up to 4.4 MP is 2K, up to 17 MP is 4K, above that 8K (`1080x1350` billed as 2K). Shapes outside 1:8 to 8:1 are a free 400. Never hard-code pixel sizes across hosts: 16:9 at 8K was 10880x6120 on Google and 8192x4608 on Replicate.
+- **v4.12.0 Replicate Nano Banana 3 is a reduced surface.** It has transparency, PNG, 8K and thinking (high or minimal), but no layers, SVG, masks, upscale, exact sizes, search grounding or the 1:4, 4:1, 1:8 and 8:1 ratios.
+- **v4.12.0 Seedream 5 is a second opinion, not a default.** In the 2026-12-09 blind test (10 comparisons, one judge) Nano Banana 3 won 7, Seedream 1, ties 2, and was about 4 times faster on identity edits and about 2 times on sets. Use `seedream-5-pro` (identity-keeping edits) or `seedream-5-lite` (matching sets) only when the user asks, wants a second take, or Nano Banana 3 refuses or misses a brief twice. Seedream 5 Pro layer decomposition is not wired: Replicate returns only URLs and loses each layer's position and order.
+- **v4.12.0 scene-change edits.** Set the aspect ratio and name what the person should wear. With no ratio Nano Banana 3 may switch shape, and "keep them exactly as they are" keeps a sweater on a conference stage.
+- **v4.12.0 Google's image guide now teaches the Interactions API** (`POST /v1beta/interactions`). The plugin stays on `generateContent`, where every feature above works. Watch for features that ship on Interactions only.
 - **v4.11.1 MCP servers go in `plugin.json`, never a root `.mcp.json`.** Claude Code also reads a root `.mcp.json` as the project's own MCP config, for any session opened in the repo or a worktree under it. There `${CLAUDE_PLUGIN_ROOT}` is unset, so v4.11.0 showed a broken `image` project server (`Missing environment variables: CLAUDE_PLUGIN_ROOT`). `tests/test_mcp_server.py` guards both halves.
 - **v3.7.1 audio architecture**: For multi-clip stitched VEO sequences that need narration or seam-free music, use `elevenlabs_audio.py pipeline` to replace the entire audio bed instead of relying on VEO's emergent audio. VEO's clip-locked music intro/outro envelopes create audible seams when concatenated; the v3.7.1 pipeline replaces them with a single continuous track. See `skills/create-video/references/elevenlabs-audio.md`.
 - **v3.7.1 narration line-length rule**: For VEO native narration, target line word count = `duration_seconds × (voice_wpm / 60)`. ~16 words for an 8s clip at native VEO narrator pace (~120 wpm). Shorter lines trigger a known failure mode where VEO sings the line to fill time. Per-voice WPM differs (Daniel ~137, Nano Banana Narrator ~159) - see F8 in `references/video-audio.md`.
@@ -421,7 +437,7 @@ If any new Python scripts were created:
 wc -l skills/*/SKILL.md  # Each must stay under 500 lines
 ```
 
-Current: create-image 317, create-video 275, create-transcript 152, create-audio 89 (lean
+Current: create-image 355, create-video 275, create-transcript 152, create-audio 89 (lean
 orchestrator pattern). If one approaches 450, extract to reference files.
 
 The 500-line limit is enforced in CI by `.github/workflows/validate.yml`, which

@@ -134,13 +134,13 @@ masthead typography, headline text, and gibberish cover-line overlays. See
 **Styles:** flat vector, isometric 3D, line art, glassmorphism, neumorphism, material design
 **Colors:** specify exact hex or descriptive palette (e.g., "cool blues #2563EB to #1E40AF")
 **Sizing:** design at 2x for retina, specify exact pixel dimensions needed
-**Backgrounds:** transparent (request solid white then post-process), gradient, solid color
+**Backgrounds:** transparent (Nano Banana 3 returns a real alpha channel; see Transparency, Cutouts, Layers, Masks and Edits), gradient, solid color
 
 ### Logo Mode
 **Construction:** geometric primitives, golden ratio, grid-based, negative space
 **Typography:** bold sans-serif, elegant serif, custom lettermark, monogram
 **Colors:** max 2-3 colors, works in monochrome, high contrast
-**Output:** request on solid white background, post-process to transparent
+**Output:** on Nano Banana 3, ask for a transparent PNG (`background: transparent`) and describe only the logo. On other models, request a solid white background and post-process
 
 ### Landscape Mode
 **Depth layers:** foreground interest, midground subject, background atmosphere
@@ -341,7 +341,7 @@ mid-century modern typeface feel.
 - Quote exact text: `with the text "OPEN DAILY" in bold condensed sans-serif`
 - **25 characters or less** -- this is the practical limit for reliable rendering
 - **2-3 distinct phrases max** -- more text fragments degrade quality
-- Describe font characteristics, not font names
+- Describe font characteristics. On Nano Banana 3 a named font such as "Futura Bold" also works for restyling existing text (see Edits)
 - Specify placement: "centered at the top third", "along the bottom edge"
 - High contrast: light text on dark, or vice versa
 - **Text-first hack:** Establish the text concept conversationally first ("I need a sign that says FRESH BREAD"), then generate -- the model anchors on text mentioned early
@@ -379,7 +379,7 @@ The model may approximate or hallucinate statistics -- treat search-grounded
 infographics as drafts requiring human verification.
 
 **API configuration:** Add `"tools": [{"googleSearch": {}}]` to the generation config.
-On Replicate, use the `google_search: true` parameter for `google/nano-banana-2.1`.
+On Replicate, use the `google_search: true` parameter for `google/nano-banana-2.1` (the Replicate `google/nano-banana-3` has no search grounding).
 
 ## Prompt Patterns That Don't Help (Gemini 3.1 Flash Image)
 
@@ -455,6 +455,65 @@ as prose.
 shaping a tea bowl with deeply calloused hands. Shot on an 85mm f/1.4 at
 shallow depth of field, warm afternoon light filtering through a single high
 window camera-left, casting soft Rembrandt shadows across the workshop."`
+
+## Transparency, Cutouts, Layers, Masks and Edits (Nano Banana 3, v4.12.0)
+
+<!-- verified: 2026-12-09 via live probes, docs/dev-notes/2026-12-09-nano-banana-3-and-seedream-5-findings.md -->
+
+These patterns need `gemini-nano-banana-3`. The settings (`background`, `output_format`,
+the cutout and layer wording) are set by the matching MCP tool, so the prompt only has to
+name what to keep.
+
+### Transparency
+
+- **Describe only the subject.** "A glass jellyfish sculpture, lit from the side." The
+  background setting does the rest.
+- **Never write "checkerboard", "white background" or "solid background"**, even to forbid
+  them. The words pull a drawn background or a fringe into the edges.
+- **State partial alpha for glass, smoke and steam.** "A crystal goblet, semi-transparent",
+  "a curl of steam, faint and see-through". Soft edges then stay partly transparent instead
+  of getting a hard outline. A test with mist returned 78.3% fully transparent, 16.0%
+  opaque and 5.7% partial pixels.
+- **Editing a transparent PNG:** send it with `background: transparent` so the alpha
+  channel survives.
+
+### Cutouts
+
+- **Name each object.** One entry per object: "the espresso cup with its saucer and
+  steam", "the spoon". A cutout of one object keeps its original position. Several
+  objects come back as separate files, each centred and enlarged.
+- **Crowded scenes:** send two images, the clean photo and a copy with a red box drawn
+  around the target, and say "cut out the object inside the red box". Name the object too.
+
+### Layers
+
+- **Name each element, front-most last**: "the vermilion gate", "the cat and the lantern",
+  "the title lettering". Layer 0 is the background with those elements removed and filled in.
+- The tool asks for the source's exact size and "do not re-center, enlarge, or crop any
+  layer", so the layers register. Layer 0 is redrawn, so pixels outside the removed
+  objects can shift. Cast shadows are not separated.
+- Use `thinking: high` for dense layouts.
+
+### Masks
+
+- A mask is a PNG the size of the image: white where the model may change, black where it
+  must not. **Cover the whole object and its shadow.** A mask that stopped short of a
+  saucer left a ghost of the saucer.
+- The prompt says what goes in the white area ("a glass of orange juice").
+
+### Edits
+
+- **Change one thing, and say what stays the same.** "Change only the sweater to deep
+  green. Keep the face, hair, pose and room exactly the same."
+- **Use hex colors and named fonts.** "Recolor the knit polo to exactly #F38020, keeping its
+  texture and folds." "Restyle the headline in Futura Bold, same size and position."
+- **For a scene change, set the aspect ratio and name the outfit.** With no aspect ratio
+  the model may switch shape (a portrait source came back landscape for a stage scene).
+  "Keep them exactly as they are" keeps the source clothes, so say what the person wears in
+  the new setting ("a navy blazer for the conference stage"). In the blind test on
+  2026-12-09 the judge preferred results that dressed the person for the setting.
+- **Several images in one call:** ask for "4 separate images, one per scene". Nano Banana 3
+  returned all four in one call. Each image is billed.
 
 ## Google's Official Use-Case Templates (Gemini 3.1)
 

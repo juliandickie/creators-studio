@@ -7,7 +7,7 @@
 
 - **Repo:** https://github.com/juliandickie/creators-studio
 - **Origin:** https://github.com/AgriciDaniel/banana-claude (forked at v1.4.1, detached at v2.1.0)
-- **Current version:** 4.11.1
+- **Current version:** 4.12.0
 - **Local path:** `/Users/juliandickie/code/creators-studio-project/creators-studio/`
 - **Plugin layout:** `.claude-plugin/` + `skills/create-image/` (image) + `skills/create-video/` (video) + `skills/create-transcript/` (speech-to-text) + `agents/`
 
@@ -993,6 +993,25 @@ VEO Lite is now ~4× **cheaper** than Kling at comparable settings. Doesn't chan
 **Found while verifying the installed 4.11.0:** `claude mcp list` inside the repo showed a project server `image` with `Missing environment variables: CLAUDE_PLUGIN_ROOT`, because Claude Code reads a root `.mcp.json` as project config too (worktrees under the main checkout inherit it). Moved the server into `plugin.json` `mcpServers` (the validator lists it there), removed the root file, pointed `validate_setup.py` at `plugin.json`, and added a regression test. The installed plugin (`creators-studio@outfit`) was already updated to 4.11.0 and the user had removed `nanobanana-mcp`.
 
 Landed as PR #27 (`5ab7174`), released v4.11.1, installed plugin updated to 4.11.1 and verified. **Handoff:** [docs/SESSION-HANDOFF-2026-12-07-nano-banana.md](docs/SESSION-HANDOFF-2026-12-07-nano-banana.md). **API findings:** [docs/dev-notes/2026-12-07-gemini-image-api-findings.md](docs/dev-notes/2026-12-07-gemini-image-api-findings.md).
+
+### Session 33 (2026-12-09) - v4.12.0 Nano Banana 3 and Seedream 5
+
+**Scope:** move the image path to Nano Banana 3 (GA 2026-12-08), use its new features, add Seedream 5 as a second model, and test everything live. Findings are in [docs/dev-notes/2026-12-09-nano-banana-3-and-seedream-5-findings.md](docs/dev-notes/2026-12-09-nano-banana-3-and-seedream-5-findings.md).
+
+1. Found `gemini-nano-banana-3` with a free `GET /v1beta/models` call. Google lists it as the replacement for `gemini-3.1-flash-image`, at the same price as 2.1 up to 4K, so 2.1 stays selectable.
+2. Probed every new request field live (about $1.20 on Google, $0.31 on Replicate): transparent background, PNG output, 8K, exact sizes, upscale, SVG layering, masks, thinking levels, multi-image replies. Corrected the 2026-12-07 note: PNG output exists, in `responseFormat.image.mimeType`.
+3. Moved `generate.py` and `edit.py` onto the new fields: `--background`, `--format`, `--task svg`, `--mask`, `--cutout`, `--layers`, 8K and exact sizes. Every image in a multi-image reply is now saved.
+4. Added the MCP tools `cutout_objects`, `split_layers` and `upscale_image`, plus new parameters on `generate_image` and `edit_image`. All return `paths`.
+5. Rewrote `replicate_generate.py` around one table-driven `run()` for Nano Banana 3, Nano Banana 2.1, Seedream 5 Lite (sets of up to 15) and Seedream 5 Pro. `replicate_edit.py` is a thin wrapper. Polling waits 600 s and survives network errors, and a failed download reports the paid URLs.
+6. `social.py` renders each group of same-shaped placements once at its exact shape (at least the 2K tier) on Nano Banana 3, so banners are no longer cropped.
+7. Cost tracker: Nano Banana 3 (with 8K) and Seedream prices, exact sizes priced by area tier, `log --count`. Registry: `nano-banana-3` is the image default, with `seedream-5-lite` and `seedream-5-pro` registered.
+8. Fixed the Gemini client timeout (120 s lost slow paid jobs, now 600 s) and removed the false note that reference-guided output is about 1K.
+9. Blind split test, about $1.90: on a private artifact page Julian judged 10 comparisons blind, each with A and B assigned at random. Nano Banana 3 won 7, Seedream 1, ties 2. Against Seedream 5 Pro on identity edits, Nano Banana 3 won both headshots and one stage scene, Seedream won one near-tie (a sweater change) and two were ties. Against Seedream 5 Lite on matching sets, Nano Banana 3 won all four. Nano Banana 3 was about 4 times faster on identity edits and about 2 times on sets. Decision: Nano Banana 3 stays first, and Seedream is offered as a second opinion only when asked for, or after Nano Banana 3 refuses or misses a brief twice. One judge and one sample per prompt, so it settles the default, not every edge case.
+10. Prompt lessons from the test: for a scene change, set the aspect ratio and name what the person should wear. Now in `SKILL.md`.
+11. Docs: new model references `nano-banana-3.md`, `seedream-5-lite.md` and `seedream-5-pro.md`. The open item "pin the Nano Banana 2.1 model cards" from the 2026-12-07 handoff is done.
+12. 313 tests pass (289 before this release).
+
+**Not done:** Seedream 5 Pro layer decomposition is not wired, because Replicate returns only URLs and drops each layer's position and order. Video input to Nano Banana 3 is documented by Google but untested. Google's guide now teaches the Interactions API, but every feature here works on `generateContent`, so the plugin stays on it.
 
 ## Expansion Roadmap
 

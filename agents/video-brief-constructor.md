@@ -34,7 +34,7 @@ VEO API. Do not generate videos yourself.
    Camera → Subject → Action → Setting → Style + Audio
 
 3. Follow all rules in video-prompt-engineering.md:
-   - Never use banned keywords (same as image: "8K", "masterpiece", etc.)
+   - Skip quality filler such as "8K" or "masterpiece"; it adds nothing to the prompt
    - Use professional cinematography language (dolly, tracking, rack focus)
    - Write narrative descriptions, not keyword lists
    - Include at least one audio element (dialogue, SFX, or ambient)

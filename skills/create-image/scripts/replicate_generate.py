@@ -65,7 +65,7 @@ MODELS = {
         "jpeg": "jpeg", "max_inputs": 14, "extras": {"max_images"},
     },
     "bytedance/seedream-5-pro": {
-        "size": "size", "sizes": {"1K", "1.5K", "2K"}, "ratios": _SEEDREAM_RATIOS,
+        "size": "size", "sizes": {"1K", "2K"}, "ratios": _SEEDREAM_RATIOS,  # 1.5K is layer mode only
         "jpeg": "jpeg", "max_inputs": 10, "extras": set(),
     },
 }
@@ -250,7 +250,7 @@ def add_common_args(parser, default_ratio):
                         help=f"Replicate model (default: {DEFAULT_MODEL})")
     parser.add_argument("--aspect-ratio", default=default_ratio, help=f"Aspect ratio (default: {default_ratio})")
     parser.add_argument("--resolution", default=DEFAULT_RESOLUTION,
-                        help="nano-banana-3: 1K-8K; 2.1: 1K-4K; seedream-5-lite: 2K, 3K; seedream-5-pro: 1K, 1.5K, 2K (default: 2K)")
+                        help="nano-banana-3: 1K-8K; 2.1: 1K-4K; seedream-5-lite: 2K, 3K; seedream-5-pro: 1K, 2K (default: 2K)")
     parser.add_argument("--output-format", default=DEFAULT_FORMAT, help="png or jpg (default: png)")
     parser.add_argument("--transparent", action="store_true", help="Transparent PNG (nano-banana-3)")
     parser.add_argument("--thinking", choices=["minimal", "high"], help="nano-banana-3 only")

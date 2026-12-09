@@ -33,7 +33,7 @@ argument-hint: "[generate|edit|cutout|layers|upscale|svg|chat|slides|social|bran
 | `/create-image slides [plan\|prompts\|generate]` | Slide deck pipeline |
 | `/create-image inspire [category]` | Browse prompt database for ideas |
 | `/create-image batch <idea> [N]` | Generate N variations (default: 3) |
-| `/create-image social <idea> --platforms <list>` | Platform-native image generation (87 sizes × 16 platforms, max-quality upload specs, 4K generation + exact-dim crop, text-rendering by default in v4.1.2+) |
+| `/create-image social <idea> --platforms <list>` | Platform-native image generation (87 sizes × 16 platforms, max-quality upload specs, exact-shape render (2K+) on Nano Banana 3 with no crop, text-rendering by default in v4.1.2+) |
 | `/create-image brand` | Conversational brand guide builder (learn → refine → preview → save) |
 | `/create-image asset [list\|show\|create\|delete]` | Manage persistent character/product/object references |
 | `/create-image reverse <image-path>` | Analyze image → extract 5-Component Formula prompt to recreate it |
@@ -155,7 +155,7 @@ Never silently accept a `copy_fallback` result - always communicate what happene
 ### Step 10: Log Cost + History
 
 ```bash
-python3 ${CLAUDE_SKILL_DIR}/scripts/cost_tracker.py log --model MODEL --resolution RES --prompt "brief"
+python3 ${CLAUDE_SKILL_DIR}/scripts/cost_tracker.py log --model MODEL --resolution RES --prompt "brief" --count N  # N = files in `paths` (each layer, cutout or set image is billed)
 python3 ${CLAUDE_SKILL_DIR}/scripts/history.py log --prompt "full prompt" --image-path PATH --model MODEL --ratio RATIO --resolution RES --session-id SESSION_ID
 ```
 
@@ -167,7 +167,7 @@ Quality check (internal): resolution correct, no artifacts, all elements present
 
 ## Editing Workflows
 
-For `/create-image edit`, enhance the instruction -- don't pass raw text. Name the one change and say what stays: "Change only the sweater to deep green. Keep the face, hair, pose and room exactly the same." Make one change per turn. Give colours as hex codes and fonts by name (`#F38020`, `Futura Bold`). See `references/prompt-engineering.md` for edit transformation patterns.
+For `/create-image edit`, enhance the instruction -- don't pass raw text. Name the one change and say what stays: "Change only the sweater to deep green. Keep the face, hair, pose and room exactly the same." Make one change per turn. Give colors as hex codes and fonts by name (`#F38020`, `Futura Bold`). For a scene change, set the aspect ratio you want and say what the person should wear in the new setting: with no ratio the model may switch shape, and "keep them exactly as they are" keeps a sweater on a conference stage. See `references/prompt-engineering.md` for edit transformation patterns.
 
 **Remove a background** with `cutout_objects` (or `background: "transparent"` on `edit_image`), never by asking for white. **Limit an edit to one area** with `mask_path`: a black PNG the size of the image, white where change is allowed. Cover the whole object and its shadow, or a ghost of it stays.
 
@@ -183,7 +183,7 @@ For `/create-image edit`, enhance the instruction -- don't pass raw text. Name t
 
 **Transparency prompts:** describe only the subject. Never write "checkerboard", "white background" or "solid background", even to forbid them; they leave fringes. For glass, smoke and steam, say how see-through it is ("a crystal goblet, semi-transparent").
 
-**Layers:** name each element, front-most last. The tool asks for the input's exact shape, so the layers line up with the original. Sources larger than 2048x2048 in area come back scaled to the 2K tier, because every layer is billed by size; pass `resolution` for full size. Use `thinking: "high"` for dense posters. Layer 0 is redrawn, so pixels outside the removed objects can shift; check the stack with the recomposite command in `references/post-processing.md`. Every returned layer or cutout is billed as an image.
+**Layers:** name each element, front-most last. If the user names none, look at the image and pick up to 5 main ones. The tool asks for the input's exact shape, so the layers line up with the original. Sources larger than 2048x2048 in area come back scaled to the 2K tier, because every layer is billed by size; pass `resolution` for full size. Use `thinking: "high"` for dense posters. Layer 0 is redrawn, so pixels outside the removed objects can shift; check the stack with the recomposite command in `references/post-processing.md`. Every returned layer or cutout is billed as an image.
 
 **SVG on photos:** it redraws and recomposes the scene. Use `split_layers` for photos and `svg: true` for flat artwork. For a faithful trace of an existing raster logo, `/create-image vectorize` (Recraft) is still the tool.
 
@@ -222,6 +222,11 @@ Default: 16:9, 4K. Use `--mode background` or `--mode complete`.
 | Transparency, cutouts, layers, masks, upscale, SVG | `gemini-nano-banana-3` only | as needed |
 
 Default: `gemini-nano-banana-3` (no `512`, no free tier), for the MCP tools and the scripts alike. It costs the same as `gemini-nano-banana-2.1`, which stays selectable. See `references/gemini-models.md` for full specs.
+
+**Seedream 5 (Replicate) is the second opinion, not the default.** In a blind test on 2026-12-09, Nano Banana 3 won 7 of 10 against it (Seedream 1, ties 2), including all 4 matching sets and both headshots, and was about 4 times faster on identity edits and about 2 times on sets. Reach for Seedream only when the user asks for it, wants a second take, or Nano Banana 3 refuses a brief or misses it twice:
+- Edit that must keep a person: `python3 ${CLAUDE_SKILL_DIR}/scripts/replicate_edit.py --model bytedance/seedream-5-pro --image PATH --prompt "..."` ($0.045 at 1K, $0.09 at 2K, about 90 s).
+- Matching set (storyboard, character sheet, campaign): `python3 ${CLAUDE_SKILL_DIR}/scripts/replicate_generate.py --model bytedance/seedream-5-lite --max-images 4 --prompt "..."` ($0.035 per image, up to 15 per call, up to 160 s).
+Nano Banana 3 makes sets too: ask for "N separate images, one per scene" and it returns all of them in one call.
 
 ## /create-image reverse
 
