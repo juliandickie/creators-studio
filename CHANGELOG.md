@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [4.12.1] - 2026-12-09
+
 ### Changed
 
 - **The image batch scripts share `post_gemini()`.** `abtester.py`, `slides.py`, `social.py` and `brandbook.py` no longer carry their own request loops. They send the key in the `x-goog-api-key` header instead of the URL, retry HTTP 429, 500 and 503 (three attempts), and wait up to 600 s for a reply. `social.py` used to retry a 429 five times; it now follows the shared three attempts. `social.py` keeps its exact-shape request (`imageSize` `WIDTHxHEIGHT`, no `aspectRatio`), except for shapes over Google's size budget (see Fixed).
@@ -239,7 +241,8 @@ If the migration produces an unexpected result, users can:
 - **Empirical bake-off** PixVerse V6 vs Kling v3 Std vs VEO 3.1 Standard.
 - **Wire PixVerse into `video_sequence.py`** as a quality-tier alternative - needs a different shape than Kling's `multi_prompt` JSON array (PixVerse uses a single structured prompt + boolean toggle).
 
-[Unreleased]: https://github.com/juliandickie/creators-studio/compare/v4.12.0...HEAD
+[Unreleased]: https://github.com/juliandickie/creators-studio/compare/v4.12.1...HEAD
+[4.12.1]: https://github.com/juliandickie/creators-studio/releases/tag/v4.12.1
 [4.12.0]: https://github.com/juliandickie/creators-studio/releases/tag/v4.12.0
 [4.11.1]: https://github.com/juliandickie/creators-studio/releases/tag/v4.11.1
 [4.11.0]: https://github.com/juliandickie/creators-studio/releases/tag/v4.11.0

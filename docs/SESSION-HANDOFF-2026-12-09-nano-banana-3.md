@@ -1,8 +1,10 @@
 # Session Handoff 2026-12-09 - Nano Banana 3, isolation and layering, Seedream 5
 
-**In flight:** PR #29 (`feat/nano-banana-3`, v4.12.0) is open and green, waiting for Julian's go to merge and tag. After the merge: build the release zip and GitHub release, then update the installed plugin. None of that has happened yet.
+**In flight:** nothing. Final state, closed 2026-12-09 evening: PR #29 (v4.12.0) merged as `8f9c333` and tagged `v4.12.0`. Follow-up sessions merged PR #30 (batch scripts on `post_gemini()`), #31 (`social.py` sizes within Google's 2K patch budget) and #32 (exact sizes refused before the call). This handoff ships in the v4.12.1 release PR; v4.12.1 is the GitHub release and the installed plugin version. Worktrees and merged branches were cleaned up and the related sessions archived. Verify with `git log`, `gh release list` and `claude plugin list` rather than trusting this paragraph.
 
-**State verified as of:** 2026-12-09 17:07 AEST, session `ca5c4a63-5c52-46f2-817f-4e64fc037b33`
+**Correction to the v4.12.0 work below:** Google refuses an exact `WIDTHxHEIGHT` over 4,096 patches of 32x32 px (each side rounded up), so the v4.12.0 social sizes (about 4.2 MP) and the 2048x2048-area layer cap were refused for most shapes. The LinkedIn banner live check passed only because 4095x1023 is exactly 4,096 patches. Fixed in PR #31 and #32 (v4.12.1). Where this file says exact sizes reach the 4K or 8K tier, read: exact sizes bill as 1K or 2K only.
+
+**State verified as of:** 2026-12-09 17:07 AEST for the sections below (pre-merge), session `ca5c4a63-5c52-46f2-817f-4e64fc037b33`
 
 ## Previous handoff
 
@@ -109,8 +111,8 @@ claude plugin update creators-studio@outfit
 
 ## Open work
 
-1. **Merge PR #29 and tag v4.12.0** (needs Julian's go), then the release zip, GitHub release and plugin update.
-2. **Batch scripts:** done 2026-12-09 on branch `feat/batch-post-gemini`, see PROGRESS.md session 34.
+1. Done: merge, tag, release v4.12.1 and plugin update.
+2. Done: batch scripts on `post_gemini()` (PR #30).
 3. **Seedream 5 Pro layers:** only worth wiring through BytePlus direct, which returns each layer's position and name.
 4. **Seedance trust watermark:** Seedream outputs carry a watermark that lets Seedance skip its real-person check (research claim, untested). It may unblock the Seedance E005 human-subject refusals in `/create-video`.
 5. **Branch cleanup:** delete `claude/objective-davinci-633093` (past its window) and `feat/nano-banana-3` after the merge (multi-commit: wait 24 to 72 hours).

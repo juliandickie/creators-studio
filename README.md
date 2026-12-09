@@ -12,7 +12,7 @@
 Let an AI that's been trained on the best practices for every model write the prompts for you, instead of spending hours teaching yourself to prompt-engineer a moving target.
 
 [![Claude Code Skill](https://img.shields.io/badge/Claude%20Code-Skill-blue)](https://claude.ai/claude-code)
-[![Version](https://img.shields.io/badge/version-4.12.0-coral)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-4.12.1-coral)](CHANGELOG.md)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
 <details>
@@ -504,7 +504,7 @@ creators-studio/                       # Claude Code Plugin
 ## Release History
 
 <details open>
-<summary><b>🧩 v4.12.0 (current) - Nano Banana 3, transparency, layers and 8K · 2026-12-09</b></summary>
+<summary><b>🧩 v4.12.0 and v4.12.1 (current) - Nano Banana 3, transparency, layers and 8K · 2026-12-09</b></summary>
 
 Nano Banana 3 gives you real transparent PNGs, one-command cutouts, layer splits, upscaling, editable SVG, 8K and exact pixel sizes, at the same price as before. In a blind test it beat Seedream 5 on 7 of 10 comparisons, so Seedream stays on hand as a second opinion.
 
