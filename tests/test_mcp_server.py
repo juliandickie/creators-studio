@@ -27,7 +27,7 @@ class TestProtocolOverStdio(unittest.TestCase):
         replies = [json.loads(l) for l in out.splitlines()]  # every stdout line must be JSON-RPC
         self.assertEqual([r["id"] for r in replies], [1, 2, 3, None, None, 9])  # still alive after [1, 2]
         self.assertEqual(replies[0]["result"]["protocolVersion"], "2025-06-18")
-        self.assertEqual({t["name"] for t in replies[1]["result"]["tools"]}, {"generate_image", "edit_image", "chat", "describe_image"})
+        self.assertEqual({t["name"] for t in replies[1]["result"]["tools"]}, {"generate_image", "edit_image", "chat", "describe_image", "cutout_objects", "split_layers", "upscale_image"})
         self.assertEqual(replies[2]["error"]["code"], -32601)
         self.assertEqual(replies[3]["error"]["code"], -32700)
 
@@ -112,11 +112,33 @@ class TestToolCall(unittest.TestCase):
                  mock.patch.object(mcp_server.generate, "post_gemini") as post:
                 for name, arguments in [("describe_image", {"image_path": f.name, "prompt": "x"}),
                                         ("edit_image", {"image_path": f.name, "prompt": "x"}),
-                                        ("generate_image", {"prompt": "x", "reference_images": [f.name]})]:
+                                        ("generate_image", {"prompt": "x", "reference_images": [f.name]}),
+                                        ("upscale_image", {"image_paths": [f.name]})]:
                     result = self._call(name, arguments)
                     self.assertTrue(result["isError"], name)
                     self.assertIn("Not a JPEG", result["content"][0]["text"])
             post.assert_not_called()
+
+    def test_image_in_tools_preset_what_google_needs(self):
+        """v4.12.0: cutout, layers and upscale each carry their own fixed settings."""
+        import tempfile
+        with tempfile.NamedTemporaryFile(suffix=".jpg") as f:
+            f.write(b"\xff\xd8\xff\xe0jpeg"); f.flush()
+            fake = mock.Mock(return_value={"path": "/tmp/a.png"})
+            with mock.patch.object(mcp_server.generate, "resolve_api_key", return_value="k"), \
+                 mock.patch.object(mcp_server.edit, "edit_image", fake):
+                self._call("cutout_objects", {"image_path": f.name, "objects": ["the cup"]})
+                self.assertEqual(fake.call_args.kwargs["background"], "transparent")
+                self.assertIn("Cut out only the cup", fake.call_args.args[1])
+                self._call("split_layers", {"image_path": f.name, "layers": ["the cup", "the spoon"]})
+                self.assertEqual(fake.call_args.kwargs["output_format"], "png")
+                self.assertNotIn("background", fake.call_args.kwargs)
+                self._call("upscale_image", {"image_paths": [f.name, f.name]})
+                self.assertEqual((fake.call_args.args[1], fake.call_args.kwargs["task"],
+                                  fake.call_args.kwargs["resolution"], fake.call_args.kwargs["extra_images"]),
+                                 (None, "upscale", "4K", [f.name]))
+                empty = self._call("split_layers", {"image_path": f.name, "layers": []})
+        self.assertTrue(empty["isError"])
 
     def test_missing_key_is_a_clear_error(self):
         with mock.patch.object(mcp_server.generate, "resolve_api_key", return_value=""):

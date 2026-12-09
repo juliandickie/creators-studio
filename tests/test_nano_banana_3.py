@@ -112,6 +112,30 @@ class TestSlowJobs(unittest.TestCase):
         self.assertIn('"error": true', out.call_args.args[0])
 
 
+class TestLayerSize(unittest.TestCase):
+    """Layers ask for the source's exact pixel size so they line up with it."""
+
+    def test_png_and_jpeg_sizes(self):
+        import struct
+        png = b"\x89PNG\r\n\x1a\n" + struct.pack(">I", 13) + b"IHDR" + struct.pack(">II", 1152, 864) + b"\x08\x06\0\0\0"
+        app0 = b"\xff\xe0" + struct.pack(">H", 16) + b"JFIF\0" + b"\0" * 9
+        sof0 = b"\xff\xc0" + struct.pack(">HBHH", 17, 8, 1350, 1080) + b"\0" * 10
+        jpeg = b"\xff\xd8" + app0 + b"\xff" + sof0  # one fill byte before the marker
+        self.assertEqual(generate.image_size(png), (1152, 864))
+        self.assertEqual(generate.image_size(jpeg), (1080, 1350))
+        self.assertIsNone(generate.image_size(b"RIFF\0\0\0\0WEBPVP8 "))
+        with tempfile.TemporaryDirectory() as d:
+            src = Path(d) / "in.jpg"
+            src.write_bytes(jpeg)
+            self.assertEqual(edit.layer_size(src), "1080x1350")
+            self.assertEqual(edit.layer_size(src, "2K"), "2K")
+            big = Path(d) / "big.png"  # 24 MP: would bill every layer at the 8K tier
+            big.write_bytes(png[:16] + struct.pack(">II", 6000, 4000) + png[24:])
+            w, h = map(int, edit.layer_size(big).split("x"))
+            self.assertLessEqual(w * h, 2048 * 2048)
+            self.assertAlmostEqual(w / h, 1.5, places=2)
+
+
 class TestSizes(unittest.TestCase):
     def test_valid_resolution(self):
         for ok in ("1K", "8K", "1080x1350", "5900x1000"):
@@ -134,6 +158,7 @@ class TestEditPrompts(unittest.TestCase):
     def _cli(self, *argv):
         with mock.patch.object(sys, "argv", ["edit.py", *argv]), \
              mock.patch.object(edit, "resolve_api_key", return_value="k"), \
+             mock.patch.object(edit, "layer_size", return_value="1152x864"), \
              mock.patch.object(edit, "edit_image", return_value={}) as run, mock.patch("builtins.print"):
             edit.main()
         return run.call_args.kwargs
@@ -141,7 +166,7 @@ class TestEditPrompts(unittest.TestCase):
     def test_cli_cutout_defaults_to_transparent_and_layers_to_png(self):
         self.assertEqual(self._cli("--image", "a.jpg", "--cutout", "the cup")["background"], "transparent")
         kw = self._cli("--image", "a.jpg", "--layers", "the cup")
-        self.assertEqual((kw["output_format"], kw["background"]), ("png", None))
+        self.assertEqual((kw["output_format"], kw["background"], kw["resolution"]), ("png", None, "1152x864"))
 
     def test_cli_upscale_refuses_a_prompt(self):
         with mock.patch("sys.stderr"), self.assertRaises(SystemExit):

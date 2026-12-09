@@ -36,27 +36,42 @@ DESCRIBE_MODEL = "gemini-4-neon"
 # requests get large (Google accepted 28.6 MB on 2026-12-07).
 SESSIONS = {}
 
+_RESOLUTION = {
+    "type": "string", "pattern": r"^(512|1K|2K|4K|8K|[1-9][0-9]*x[1-9][0-9]*)$",
+    "description": ("1K, 2K, 4K, 8K, or exact pixels such as 1080x1350. 8K and exact pixels need "
+                    "gemini-nano-banana-3; 512 only on gemini-3.1-flash-image."),
+}
+_THINKING = {"type": "string", "enum": ["minimal", "medium", "high"],
+             "description": "Model default is medium; high helps dense layouts and layer splits."}
+_MODEL = {"type": "string", "default": generate.DEFAULT_MODEL, "description": "Any Gemini image model id."}
+_IMAGE = {"type": "string", "description": "Absolute path of the image."}
+_BACKGROUND = {"type": "string", "enum": list(generate.BACKGROUNDS),
+               "description": "transparent returns an RGBA PNG (gemini-nano-banana-3)."}
+_FORMAT = {"type": "string", "enum": sorted(generate.OUTPUT_FORMATS),
+           "description": "File format. Default JPEG, or PNG when the background is transparent."}
+_SAVED = ("Saves under ~/Documents/creators_generated/ and returns `path`, plus `paths` when "
+          "several files come back; open them to look at them.")
+
 TOOLS = [
     {
         "name": "generate_image",
-        "description": (
-            "Generate a new image with Gemini (Nano Banana) and save it under "
-            "~/Documents/creators_generated/. Returns the saved file path; open it to look at it."
-        ),
+        "description": f"Generate a new image with Gemini (Nano Banana). {_SAVED}",
         "inputSchema": {
             "type": "object",
             "properties": {
                 "prompt": {"type": "string", "description": "Narrative scene description."},
                 "aspect_ratio": {"type": "string", "enum": sorted(generate.VALID_RATIOS), "default": generate.DEFAULT_RATIO},
-                "resolution": {"type": "string", "enum": sorted(generate.VALID_RESOLUTIONS), "default": generate.DEFAULT_RESOLUTION,
-                               "description": "512 only on gemini-3.1-flash-image."},
-                "model": {"type": "string", "default": generate.DEFAULT_MODEL,
-                          "description": "Any Gemini image model id."},
+                "resolution": {**_RESOLUTION, "default": generate.DEFAULT_RESOLUTION},
+                "model": _MODEL,
                 "reference_images": {"type": "array", "items": {"type": "string"},
                                      "maxItems": generate.MAX_REFERENCE_IMAGES,
                                      "description": "Absolute paths of images that guide style, characters or objects."},
-                "thinking": {"type": "string", "enum": ["minimal", "medium", "high"],
-                             "description": "medium only on gemini-nano-banana-2.1."},
+                "thinking": _THINKING,
+                "background": _BACKGROUND,
+                "output_format": _FORMAT,
+                "svg": {"type": "boolean", "default": False,
+                        "description": ("Return a layered, editable SVG (named groups, live text) plus a PNG "
+                                        "preview. For logos, icons and flat graphics; on a photo it redraws the scene.")},
             },
             "required": ["prompt"],
         },
@@ -75,8 +90,8 @@ TOOLS = [
                 "session": {"type": "string", "default": "default", "description": "Conversation name."},
                 "reset": {"type": "boolean", "default": False, "description": "Start the session over."},
                 "aspect_ratio": {"type": "string", "enum": sorted(generate.VALID_RATIOS), "default": generate.DEFAULT_RATIO},
-                "resolution": {"type": "string", "enum": sorted(generate.VALID_RESOLUTIONS), "default": generate.DEFAULT_RESOLUTION},
-                "model": {"type": "string", "default": generate.DEFAULT_MODEL, "description": "Any Gemini image model id."},
+                "resolution": {**_RESOLUTION, "default": generate.DEFAULT_RESOLUTION},
+                "model": _MODEL,
             },
             "required": ["message"],
         },
@@ -90,7 +105,7 @@ TOOLS = [
         "inputSchema": {
             "type": "object",
             "properties": {
-                "image_path": {"type": "string", "description": "Absolute path of the image."},
+                "image_path": _IMAGE,
                 "prompt": {"type": "string", "description": "What to ask about the image."},
                 "model": {"type": "string", "default": DESCRIBE_MODEL, "description": "Any Gemini text model id."},
             },
@@ -100,17 +115,84 @@ TOOLS = [
     {
         "name": "edit_image",
         "description": (
-            "Edit an existing image with a text instruction (Gemini). Saves the result as a new file "
-            "and returns its path. For iterative refinement, edit the previous result again."
+            "Edit an existing image with a text instruction (Gemini). For iterative refinement, "
+            f"edit the previous result again. {_SAVED}"
         ),
         "inputSchema": {
             "type": "object",
             "properties": {
-                "image_path": {"type": "string", "description": "Absolute path of the image to edit."},
-                "prompt": {"type": "string", "description": "What to change."},
-                "model": {"type": "string", "default": edit.DEFAULT_MODEL, "description": "Any Gemini image model id."},
+                "image_path": _IMAGE,
+                "prompt": {"type": "string", "description": "What to change, and what to keep exactly the same."},
+                "model": _MODEL,
+                "reference_images": {"type": "array", "items": {"type": "string"},
+                                     "maxItems": generate.MAX_REFERENCE_IMAGES - 1,
+                                     "description": "Extra images to draw from (a person, a product, a style)."},
+                "mask_path": {"type": "string",
+                              "description": ("Binary PNG the size of the image: only white areas may change. "
+                                              "Cover the whole object, shadow included.")},
+                "aspect_ratio": {"type": "string", "enum": sorted(generate.VALID_RATIOS),
+                                 "description": "Leave out to let the model choose; it keeps the input's shape for small edits."},
+                "resolution": _RESOLUTION,
+                "thinking": _THINKING,
+                "background": _BACKGROUND,
+                "output_format": _FORMAT,
             },
             "required": ["image_path", "prompt"],
+        },
+    },
+    {
+        "name": "cutout_objects",
+        "description": (
+            "Cut one or more objects out of a photo onto transparent PNGs, one file per object, "
+            f"each centred and enlarged (gemini-nano-banana-3). {_SAVED}"
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "image_path": _IMAGE,
+                "objects": {"type": "array", "items": {"type": "string"}, "minItems": 1,
+                            "description": "One entry per object, e.g. \"the espresso cup with its saucer and steam\"."},
+                "resolution": _RESOLUTION,
+                "model": _MODEL,
+            },
+            "required": ["image_path", "objects"],
+        },
+    },
+    {
+        "name": "split_layers",
+        "description": (
+            "Split a photo or design into full-canvas PNG layers: layer 0 is the background with the "
+            "named elements removed and filled in, then one transparent layer per element at its "
+            f"original position. Stack them in order to rebuild the image (gemini-nano-banana-3). {_SAVED}"
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "image_path": _IMAGE,
+                "layers": {"type": "array", "items": {"type": "string"}, "minItems": 1, "maxItems": 5,
+                           "description": "Foreground elements, front-most last, e.g. [\"the cat\", \"the title lettering\"]."},
+                "resolution": {**_RESOLUTION, "description": "Leave out to match the input's shape (scaled to the 2K tier if larger), so layers line up."},
+                "thinking": _THINKING,
+                "model": _MODEL,
+            },
+            "required": ["image_path", "layers"],
+        },
+    },
+    {
+        "name": "upscale_image",
+        "description": (
+            "Upscale 1 to 14 images to 2K, 4K or 8K while keeping their composition "
+            f"(gemini-nano-banana-3). 8K needs a 2K or larger input, so upscale to 2K first. {_SAVED}"
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "image_paths": {"type": "array", "items": {"type": "string"}, "minItems": 1,
+                                "maxItems": generate.MAX_REFERENCE_IMAGES},
+                "resolution": {"type": "string", "enum": ["2K", "4K", "8K"], "default": "4K"},
+                "model": _MODEL,
+            },
+            "required": ["image_paths"],
         },
     },
 ]
@@ -140,6 +222,30 @@ def describe_image(image_path, prompt, model, api_key):
         sys.exit(1)
     return {"text": text, "model": model, "source": str(image_path)}
 
+EDIT_TOOLS = ("edit_image", "cutout_objects", "split_layers", "upscale_image")
+
+
+def _edit(name, args, api_key):
+    """The image-in tools. Each presets what Google needs for its job, then calls edit.edit_image."""
+    opts = {"model": args.get("model") or edit.DEFAULT_MODEL, "api_key": api_key,
+            "resolution": args.get("resolution"), "thinking_level": args.get("thinking")}
+    if name == "upscale_image":
+        paths = args["image_paths"]
+        opts["resolution"] = opts["resolution"] or "4K"
+        return edit.edit_image(paths[0], None, extra_images=paths[1:], task="upscale", **opts)
+    if name in ("cutout_objects", "split_layers"):
+        names = args["objects" if name == "cutout_objects" else "layers"]
+        if not names:
+            raise ValueError("Name at least one object or layer.")
+        if name == "cutout_objects":
+            return edit.edit_image(args["image_path"], edit.cutout_prompt(names), background="transparent", **opts)
+        # Layer 0 must stay opaque: no background setting, PNG so it is lossless.
+        opts["resolution"] = edit.layer_size(args["image_path"], opts["resolution"])
+        return edit.edit_image(args["image_path"], edit.layers_prompt(names), output_format="png", **opts)
+    return edit.edit_image(args["image_path"], args["prompt"], extra_images=args.get("reference_images"),
+                           aspect_ratio=args.get("aspect_ratio"), mask=args.get("mask_path"),
+                           background=args.get("background"), output_format=args.get("output_format"), **opts)
+
 
 def _call_tool(name, args):
     """Run a tool. Returns (text, is_error)."""
@@ -148,7 +254,8 @@ def _call_tool(name, args):
         return "No Google API key. Run /create-image setup or set GOOGLE_AI_API_KEY.", True
     captured = io.StringIO()
     try:
-        for path in [args.get("image_path")] + list(args.get("reference_images") or []):
+        for path in ([args.get("image_path"), args.get("mask_path")] + list(args.get("reference_images") or [])
+                     + list(args.get("image_paths") or [])):
             if path:
                 _require_image(path)
         # generate.py and edit.py print errors to stdout and exit; stdout is the
@@ -163,6 +270,9 @@ def _call_tool(name, args):
                     api_key=api_key,
                     thinking_level=args.get("thinking"),
                     reference_images=args.get("reference_images") or None,
+                    background=args.get("background"),
+                    output_format=args.get("output_format"),
+                    task="svg" if args.get("svg") else None,
                 )
             elif name == "chat":
                 session = args.get("session") or "default"
@@ -180,13 +290,8 @@ def _call_tool(name, args):
             elif name == "describe_image":
                 result = describe_image(args["image_path"], args["prompt"],
                                         args.get("model") or DESCRIBE_MODEL, api_key)
-            elif name == "edit_image":
-                result = edit.edit_image(
-                    image_path=args["image_path"],
-                    prompt=args["prompt"],
-                    model=args.get("model") or edit.DEFAULT_MODEL,
-                    api_key=api_key,
-                )
+            elif name in EDIT_TOOLS:
+                result = _edit(name, args, api_key)
             else:
                 return f"Unknown tool: {name}", True
     except SystemExit:

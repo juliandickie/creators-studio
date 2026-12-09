@@ -26,7 +26,7 @@ import sys
 from pathlib import Path
 
 from generate import (BACKGROUNDS, DEFAULT_MODEL, OUTPUT_FORMATS, TASKS,  # noqa: E402  (sibling script)
-                      VALID_RATIOS, generate_image, resolve_api_key, valid_resolution)
+                      VALID_RATIOS, generate_image, image_size, resolve_api_key, valid_resolution)
 
 
 def cutout_prompt(objects):
@@ -49,6 +49,23 @@ def layers_prompt(layers):
             f"with {', '.join(layers)} removed, {named}.")
 
 
+LAYER_MAX_AREA = 2048 * 2048  # the 2K billing tier; Google bills each layer by output area
+
+
+def layer_size(image_path, resolution=None):
+    """Layers must line up with the source, so ask for its exact shape. Sources
+    above the 2K tier are scaled down to fit it (same shape), because every
+    layer is billed by area: a 24 MP photo would bill each layer at 8K."""
+    if resolution:
+        return resolution
+    size = image_size(Path(image_path).expanduser().read_bytes())
+    if not size:
+        return None
+    width, height = size
+    scale = min(1.0, (LAYER_MAX_AREA / (width * height)) ** 0.5)
+    return f"{int(width * scale)}x{int(height * scale)}"  # round down: never cross into the next tier
+
+
 def edit_image(image_path, prompt, model, api_key, extra_images=None, aspect_ratio=None,
                resolution=None, **options):
     """Edit one image (plus up to 13 extra reference images) with a text instruction.
@@ -59,7 +76,6 @@ def edit_image(image_path, prompt, model, api_key, extra_images=None, aspect_rat
     images = [str(Path(p).expanduser().resolve()) for p in [image_path] + list(extra_images or [])]
     result = generate_image(prompt, model, aspect_ratio, resolution, api_key,
                             reference_images=images, prefix="banana_edit", **options)
-    result.pop("note", None)  # the reference-guided note is about generation, not edits
     result["source"] = images[0]
     return result
 
@@ -94,6 +110,7 @@ def main():
     elif args.layers:
         # Layer 0 must stay opaque, so no background; PNG keeps it lossless too.
         prompt, output_format = layers_prompt(args.layers), output_format or "png"
+        args.resolution = layer_size(args.image[0], args.resolution)
     if args.task == "upscale" and prompt:
         parser.error("--task upscale takes images only; Google rejects a prompt with HTTP 400")
     if not prompt and args.task != "upscale":

@@ -15,6 +15,7 @@ import base64
 import json
 import os
 import re
+import struct
 import sys
 import time
 import urllib.request
@@ -65,6 +66,28 @@ def image_ext(data):
     if data.lstrip()[:5] in (b"<?xml", b"<svg ", b"<svg>"):
         return ".svg"
     return ".png"
+
+
+def image_size(data):
+    """(width, height) of PNG or JPEG bytes, else None.
+
+    shortcut: reads the stored pixel size and ignores EXIF rotation, so a
+    phone JPEG shot in portrait can come back swapped; rotate it first if
+    layers must line up.
+    """
+    if data[:8] == b"\x89PNG\r\n\x1a\n":
+        return struct.unpack(">II", data[16:24])
+    i = 2 if data[:3] == b"\xff\xd8\xff" else len(data)
+    while i + 9 < len(data):
+        marker = data[i + 1]
+        if data[i] != 0xFF or marker == 0xFF:
+            i += 1
+        elif 0xC0 <= marker <= 0xCF and marker not in (0xC4, 0xC8, 0xCC):  # start-of-frame
+            height, width = struct.unpack(">HH", data[i + 5:i + 9])
+            return width, height
+        else:
+            i += 2 + struct.unpack(">H", data[i + 2:i + 4])[0]
+    return None
 
 
 def post_gemini(model, api_key, body):
@@ -274,18 +297,6 @@ def generate_image(prompt, model, aspect_ratio, resolution, api_key,
     if reference_images:
         result_dict["reference_images"] = list(reference_images)
         result_dict["reference_count"] = len(reference_images)
-        # v3.6.3 note: image-to-image (reference-guided) generation
-        # returns roughly half-resolution output vs pure text-to-image
-        # because Gemini's reference-guided path uses a different
-        # upscale ladder. A 2K request may return ~1K-ish depending
-        # on the aspect ratio. For VEO input this is acceptable (still
-        # above the 720p floor), but worth knowing for final-delivery
-        # workflows.
-        result_dict["note"] = (
-            "reference-guided generation returns ~1K-ish resolution "
-            "regardless of --resolution request; this is expected "
-            "Gemini behavior"
-        )
     return result_dict
 
 
@@ -312,9 +323,7 @@ def main():
             "character and wardrobe). This is different from "
             "/create-image edit - use edit.py when you want to modify an "
             "existing image; use --reference-image when you want to "
-            "generate a fresh image informed by references. Note: "
-            "reference-guided generation returns ~1K-ish output "
-            "resolution regardless of --resolution request."
+            "generate a fresh image informed by references."
         ),
     )
 
