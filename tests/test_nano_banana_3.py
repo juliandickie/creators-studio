@@ -176,3 +176,18 @@ class TestEditPrompts(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestSocialExactShapes(unittest.TestCase):
+    """v4.12.0: social placements render at their true shape, at no less than the 2K tier."""
+
+    def test_same_shapes_share_a_call_and_banners_keep_their_shape(self):
+        import social
+        groups = social.group_by_shape(["ig-feed", "fb-portrait", "li-banner", "x-header", "ig-square"])
+        self.assertIn(["ig-feed", "fb-portrait"], [sorted(g, reverse=True) for g in groups])
+        for key in ("li-banner", "x-header", "li-company-cover"):
+            w, h = social.PLATFORMS[key]["pixels"]
+            gw, gh = map(int, social.generation_size(w, h).split("x"))
+            self.assertLess(abs((gw / gh) / (w / h) - 1), 0.01)  # at most a pixel to trim
+            self.assertGreaterEqual(gw, w)                     # always a downscale
+            self.assertLessEqual(gw * gh, 2048 * 2048)         # stays in the 2K tier

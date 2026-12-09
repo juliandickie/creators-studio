@@ -13,6 +13,7 @@ Usage:
 
 import argparse
 import json
+import re
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
@@ -28,8 +29,28 @@ from scripts.paths import costs_path as _creators_costs_path  # noqa: E402
 LEDGER_PATH = _creators_costs_path()
 
 # Cost per image in USD, from Google's model pages and Replicate's model
-# pages (verified 2026-12-07). Nano Banana 2.1 and 2 Lite have no free tier.
+# pages (verified 2026-12-07; Nano Banana 3 and Seedream 5 on 2026-12-09).
+# Nano Banana 3, 2.1 and 2 Lite have no free tier. Replicate models added in
+# v4.12.0 are keyed by the slug the Replicate scripts report.
 PRICING = {
+    "gemini-nano-banana-3": {
+        "1K": 0.0336,
+        "2K": 0.0504,
+        "4K": 0.113,
+        "8K": 0.3402,
+    },
+    "google/nano-banana-3": {
+        "1K": 0.0336,
+        "2K": 0.0504,
+        "4K": 0.1134,
+        "8K": 0.3402,
+    },
+    # Seedream 5 Lite is one flat price per output image at 2K or 3K.
+    "bytedance/seedream-5-lite": {"per_call": 0.035},
+    "bytedance/seedream-5-pro": {
+        "1K": 0.045,
+        "2K": 0.09,
+    },
     "gemini-nano-banana-2.1": {
         "1K": 0.0336,
         "2K": 0.0504,
@@ -285,8 +306,8 @@ def _lookup_cost(model, resolution, *, duration_s=None, audio_enabled=None, batc
                 model_pricing = PRICING[key]
                 break
     if not model_pricing:
-        print(f"Warning: Unknown model '{model}', using Nano Banana 2.1 pricing", file=sys.stderr)
-        model_pricing = PRICING["gemini-nano-banana-2.1"]
+        print(f"Warning: Unknown model '{model}', using Nano Banana 3 pricing", file=sys.stderr)
+        model_pricing = PRICING["gemini-nano-banana-3"]
 
     # v4.3.0: subscription-billed models (ElevenLabs Scribe v2 STT). No marginal
     # per-call PAYG rate exists, so log 0.0 rather than fabricate a price. The
@@ -385,13 +406,31 @@ def _lookup_cost(model, resolution, *, duration_s=None, audio_enabled=None, batc
         return round(cost, 4)
 
     # Standard resolution-keyed models (Gemini image-gen)
-    valid_resolutions = {"512", "1K", "2K", "4K"}
+    resolution = _size_tier(resolution)
+    valid_resolutions = {"512", "1K", "2K", "4K", "8K"}
     if resolution not in valid_resolutions:
         print(f"Warning: Unknown resolution '{resolution}', using 1K pricing", file=sys.stderr)
     cost = model_pricing.get(resolution, model_pricing.get("1K", 0.0336))
     if batch:
         cost *= BATCH_DISCOUNT
     return cost
+
+
+def _size_tier(resolution):
+    """Billing tier of an exact WIDTHxHEIGHT size (Nano Banana 3 bills those by area).
+
+    shortcut: the area limits are read off Google's size table (the largest
+    1K, 2K and 4K outputs are 1.06, 4.23 and 16.9 MP) and one live check
+    (1080x1350 billed as 2K); swap them if Google publishes exact rules.
+    """
+    match = re.fullmatch(r"(\d+)x(\d+)", resolution or "")
+    if not match:
+        return resolution
+    area = int(match[1]) * int(match[2])
+    for tier, limit in (("1K", 1_100_000), ("2K", 4_400_000), ("4K", 17_000_000)):
+        if area <= limit:
+            return tier
+    return "8K"
 
 
 def _args_to_cost_kwargs(args):
@@ -418,12 +457,14 @@ def cmd_log(args):
     """Log a generation to the ledger."""
     ledger = _load_ledger()
     cost = _lookup_cost(args.model, args.resolution, **_args_to_cost_kwargs(args))
+    count = max(1, args.count)
     if cost is None:
         # v4.2.1: new pricing modes return None on missing required kwargs
         # (duration_s, audio_enabled). Don't crash - log with cost=0 and
         # surface a warning so users notice their caller is missing flags.
         print(f"Warning: cost could not be computed for {args.model} @ {args.resolution}; logged as 0.0", file=sys.stderr)
         cost = 0.0
+    cost = round(cost * count, 4)
     today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
     now = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S")
 
@@ -434,14 +475,16 @@ def cmd_log(args):
         "cost": cost,
         "prompt": args.prompt[:100],
     }
+    if count > 1:
+        entry["count"] = count
 
     ledger["entries"].append(entry)
     ledger["total_cost"] = round(ledger["total_cost"] + cost, 4)
-    ledger["total_images"] += 1
+    ledger["total_images"] += count
 
     if today not in ledger["daily"]:
         ledger["daily"][today] = {"count": 0, "cost": 0.0}
-    ledger["daily"][today]["count"] += 1
+    ledger["daily"][today]["count"] += count
     ledger["daily"][today]["cost"] = round(ledger["daily"][today]["cost"] + cost, 4)
 
     _save_ledger(ledger)
@@ -511,7 +554,9 @@ def main():
     # log
     p_log = sub.add_parser("log", help="Log a generation")
     p_log.add_argument("--model", required=True, help="Model ID")
-    p_log.add_argument("--resolution", required=True, help="Resolution (512, 1K, 2K, 4K)")
+    p_log.add_argument("--resolution", required=True, help="Resolution (512, 1K, 2K, 4K, 8K or WIDTHxHEIGHT)")
+    p_log.add_argument("--count", type=int, default=1,
+                       help="Images this call returned (layers, cutouts and Seedream sets bill each one)")
     p_log.add_argument("--prompt", required=True, help="Brief prompt description")
     p_log.add_argument("--batch", action="store_true", help="Batch API (50%% discount)")
     p_log.add_argument("--duration-s", type=float, default=None,
@@ -530,7 +575,7 @@ def main():
     # estimate
     p_est = sub.add_parser("estimate", help="Estimate batch cost")
     p_est.add_argument("--model", required=True, help="Model ID")
-    p_est.add_argument("--resolution", required=True, help="Resolution (512, 1K, 2K, 4K)")
+    p_est.add_argument("--resolution", required=True, help="Resolution (512, 1K, 2K, 4K, 8K or WIDTHxHEIGHT)")
     p_est.add_argument("--count", required=True, type=int, help="Number of images")
     p_est.add_argument("--batch", action="store_true", help="Use batch pricing (50%% discount)")
     p_est.add_argument("--duration-s", type=float, default=None,

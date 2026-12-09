@@ -24,7 +24,7 @@ import sys
 from pathlib import Path
 
 from cost_tracker import _lookup_cost  # noqa: E402  (sibling script, single price table)
-DEFAULT_MODEL = "gemini-nano-banana-2.1"
+DEFAULT_MODEL = "gemini-nano-banana-3"
 DEFAULT_RESOLUTION = "1K"
 DEFAULT_RATIO = "1:1"
 

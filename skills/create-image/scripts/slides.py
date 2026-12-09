@@ -36,7 +36,7 @@ import urllib.request
 from datetime import datetime
 from pathlib import Path
 
-DEFAULT_MODEL = "gemini-nano-banana-2.1"
+DEFAULT_MODEL = "gemini-nano-banana-3"
 DEFAULT_RESOLUTION = "4K"
 DEFAULT_RATIO = "16:9"
 OUTPUT_DIR = Path.home() / "Documents" / "creators_generated"

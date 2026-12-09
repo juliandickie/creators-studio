@@ -34,7 +34,7 @@ from scripts.paths import (  # noqa: E402
 from cost_tracker import PRICING  # noqa: E402  (sibling script, single price table)
 from generate import image_ext  # noqa: E402  (sibling script)
 
-DEFAULT_MODEL = "gemini-nano-banana-2.1"
+DEFAULT_MODEL = "gemini-nano-banana-3"
 DEFAULT_RESOLUTION = "2K"
 DEFAULT_RATIO = "1:1"
 API_BASE = "https://generativelanguage.googleapis.com/v1beta/models"

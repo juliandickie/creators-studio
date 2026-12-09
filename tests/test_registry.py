@@ -17,7 +17,7 @@ class TestRegistryLoad(unittest.TestCase):
     def test_family_defaults_present(self):
         r = reg.load_registry()
         self.assertEqual(r.family_defaults["video"], "kling-v3")
-        self.assertEqual(r.family_defaults["image"], "nano-banana-2.1")
+        self.assertEqual(r.family_defaults["image"], "nano-banana-3")
 
     def test_model_entry_has_providers(self):
         r = reg.load_registry()

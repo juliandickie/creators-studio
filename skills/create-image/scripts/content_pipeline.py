@@ -36,7 +36,7 @@ from scripts.paths import config_path as _csd_config  # noqa: E402
 OUTPUT_DIR = Path.home() / "Documents" / "creators_generated"
 CONFIG_PATH = _csd_config()
 
-DEFAULT_MODEL = "gemini-nano-banana-2.1"
+DEFAULT_MODEL = "gemini-nano-banana-3"
 DEFAULT_RATIO = "16:9"
 DEFAULT_RESOLUTION = "4K"
 

@@ -38,7 +38,7 @@ from generate import image_ext  # noqa: E402  (sibling script)
 # Constants
 # ---------------------------------------------------------------------------
 
-DEFAULT_MODEL = "gemini-nano-banana-2.1"
+DEFAULT_MODEL = "gemini-nano-banana-3"
 API_BASE = "https://generativelanguage.googleapis.com/v1beta/models"
 
 # v4.2.2: import the migration helper from plugin-root scripts/paths.py.
