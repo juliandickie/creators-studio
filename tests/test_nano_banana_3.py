@@ -129,11 +129,14 @@ class TestLayerSize(unittest.TestCase):
             src.write_bytes(jpeg)
             self.assertEqual(edit.layer_size(src), "1080x1350")
             self.assertEqual(edit.layer_size(src, "2K"), "2K")
-            big = Path(d) / "big.png"  # 24 MP: would bill every layer at the 8K tier
+            big = Path(d) / "big.png"  # 24 MP; the old area rule asked for 2508x1672, which Google refuses
             big.write_bytes(png[:16] + struct.pack(">II", 6000, 4000) + png[24:])
             w, h = map(int, edit.layer_size(big).split("x"))
-            self.assertLessEqual(w * h, 2048 * 2048)
+            self.assertLessEqual(generate.patches(w, h), generate.PATCH_BUDGET)
             self.assertAlmostEqual(w / h, 1.5, places=2)
+            wide = Path(d) / "wide.png"  # past 8:1: keep the shape so the check refuses it, never clamp
+            wide.write_bytes(png[:16] + struct.pack(">II", 9000, 1000) + png[24:])
+            self.assertEqual(edit.layer_size(wide), "9000x1000")
 
 
 class TestSizes(unittest.TestCase):
@@ -142,6 +145,27 @@ class TestSizes(unittest.TestCase):
             self.assertTrue(generate.valid_resolution(ok), ok)
         for bad in ("8k", "0x100", "1080X1350", "1080x", "16K"):
             self.assertFalse(generate.valid_resolution(bad), bad)
+
+    def test_generate_refuses_a_size_google_would_refuse_before_the_call(self):
+        # Google answers both with a free 400 that blames the aspect ratio.
+        for size, says in (("3840x2160", "over the 2K budget"), ("5695x704", "1:8 to 8:1")):
+            with mock.patch.object(generate, "post_gemini") as post, \
+                 mock.patch("builtins.print") as out, self.assertRaises(SystemExit):
+                generate.generate_image("p", "m", None, size, "k")
+            post.assert_not_called()
+            self.assertIn(says, out.call_args.args[0], size)
+        self.assertIn("4K or 8K with --aspect-ratio", generate.exact_size_error("3840x2160"))
+        for ok in ("2048x2048", "5696x712", "1080x1350", "4K", None):
+            self.assertIsNone(generate.exact_size_error(ok), ok)
+
+    def test_edit_refuses_an_over_budget_size_before_reading_or_sending_anything(self):
+        argv = ["edit.py", "--image", "missing.jpg", "--prompt", "brighter", "--resolution", "3840x2160"]
+        with mock.patch.object(sys, "argv", argv), mock.patch.object(edit, "resolve_api_key", return_value="k"), \
+             mock.patch.object(generate, "post_gemini") as post, \
+             mock.patch("builtins.print") as out, self.assertRaises(SystemExit):
+            edit.main()
+        post.assert_not_called()
+        self.assertIn("over the 2K budget", out.call_args.args[0])
 
 
 class TestEditPrompts(unittest.TestCase):
@@ -194,7 +218,7 @@ class TestSocialExactShapes(unittest.TestCase):
         failed = {"1832x2288", "1831x2289", "3547x1182", "3840x2160", "2047x2049", "1600x2624"}
         for size in passed | failed:
             w, h = map(int, size.split("x"))
-            self.assertEqual(social._patches(w, h) <= social.PATCH_BUDGET, size in passed, size)
+            self.assertEqual(generate.patches(w, h) <= generate.PATCH_BUDGET, size in passed, size)
 
     def test_every_placement_gets_the_largest_accepted_size_of_its_shape(self):
         import social
@@ -202,13 +226,13 @@ class TestSocialExactShapes(unittest.TestCase):
             w, h = spec["pixels"]
             size = social.generation_size(w, h)
             if size is None:  # over the budget: the 4K ratio path renders it
-                self.assertGreater(social._patches(w, h), social.PATCH_BUDGET, key)
+                self.assertGreater(generate.patches(w, h), generate.PATCH_BUDGET, key)
                 continue
             gw, gh = map(int, size.split("x"))
-            self.assertLessEqual(social._patches(gw, gh), social.PATCH_BUDGET, key)       # Google accepts it
+            self.assertLessEqual(generate.patches(gw, gh), generate.PATCH_BUDGET, key)       # Google accepts it
             self.assertTrue(gw >= w and gh >= h, key)                                    # always a downscale
             self.assertTrue(1 / 8 <= gw / gh <= 8, key)                                  # Google's shape range
             ratio = min(max(w, h) / min(w, h), 8)                                        # past 8:1 the resize trims
             short, long_ = sorted((gw, gh))
             self.assertLessEqual(abs(long_ - short * ratio), 1, key)                     # about a pixel of shape error
-            self.assertGreater(social._patches(round((short + 1) * ratio), short + 1), social.PATCH_BUDGET, key)  # largest
+            self.assertGreater(generate.patches(round((short + 1) * ratio), short + 1), generate.PATCH_BUDGET, key)  # largest

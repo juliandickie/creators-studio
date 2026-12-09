@@ -62,6 +62,20 @@ class TestToolCall(unittest.TestCase):
         self.assertIn("model not found", result["content"][0]["text"])
         real_stdout.write.assert_not_called()
 
+    def test_over_budget_exact_size_is_a_clear_tool_error_with_no_api_call(self):
+        import tempfile
+        with tempfile.NamedTemporaryFile(suffix=".jpg") as img, \
+             mock.patch.object(mcp_server.generate, "resolve_api_key", return_value="k"), \
+             mock.patch.object(mcp_server.generate, "post_gemini") as post:
+            img.write(b"\xff\xd8\xff\xe0fake")
+            img.flush()
+            for tool, args in (("generate_image", {"prompt": "x"}),
+                               ("edit_image", {"image_path": img.name, "prompt": "x"})):
+                result = self._call(tool, {**args, "resolution": "3840x2160"})
+                self.assertTrue(result["isError"], tool)
+                self.assertIn("over the 2K budget", result["content"][0]["text"], tool)
+        post.assert_not_called()
+
     def test_success_returns_path_and_passes_model_through(self):
         fake = mock.Mock(return_value={"path": "/tmp/a.jpg"})
         with mock.patch.object(mcp_server.generate, "resolve_api_key", return_value="k"), \

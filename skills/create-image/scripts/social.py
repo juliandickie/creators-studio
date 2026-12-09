@@ -39,16 +39,13 @@ import time
 from datetime import datetime
 from pathlib import Path
 
-from generate import GeminiError, image_ext, post_gemini  # noqa: E402  (sibling script)
+from generate import (PATCH_BUDGET, GeminiError, image_ext, largest_exact_size,  # noqa: E402  (sibling script)
+                      patches, post_gemini)
 
 DEFAULT_MODEL = "gemini-nano-banana-3"
 DEFAULT_RESOLUTION = "4K"  # ratio path: models without exact sizes, and shapes over PATCH_BUDGET
 EXACT_SIZE_MODELS = {"gemini-nano-banana-3"}  # render "<width>x<height>" directly
 SHAPE_TOLERANCE = 0.03  # placements within 3% of a shape share one call; the rest is a tiny crop
-# Google accepts an exact size of at most 4096 patches of 32x32 px, each side rounded up
-# (the 2K tier). Probed live 2026-12-09; anything larger is a free HTTP 400.
-PATCH, PATCH_BUDGET = 32, 4096
-MAX_SHAPE = 8  # exact sizes wider than 8:1 or taller than 1:8 are a free HTTP 400 too
 OUTPUT_DIR = Path.home() / "Documents" / "creators_generated"
 
 # ---------------------------------------------------------------------------
@@ -333,26 +330,12 @@ def group_by_shape(platform_keys):
     return groups
 
 
-def _patches(width, height):
-    """32x32 px patches Google counts for an exact size, each side rounded up."""
-    return -(-width // PATCH) * -(-height // PATCH)
-
-
 def generation_size(width, height):
     """Largest exact WIDTHxHEIGHT of this shape that Google accepts, so every
     placement in the group is a downscale. Shapes past 8:1 are clamped to 8:1
     and the resize trims the rest. None when the placement itself is over the
     budget: render it on the 4K ratio path instead."""
-    if _patches(width, height) > PATCH_BUDGET:
-        return None
-    ratio = min(max(width, height) / min(width, height), MAX_SHAPE)
-    # Size the short side, so a clamped 8:1 stays exact. Patches cover at least
-    # the area, so the area budget bounds the short side from above.
-    short = int((PATCH_BUDGET * PATCH * PATCH / ratio) ** 0.5) + 1
-    while _patches(round(short * ratio), short) > PATCH_BUDGET:
-        short -= 1
-    long_ = round(short * ratio)
-    return f"{long_}x{short}" if width >= height else f"{short}x{long_}"
+    return None if patches(width, height) > PATCH_BUDGET else largest_exact_size(width, height)
 
 
 # ---------------------------------------------------------------------------
