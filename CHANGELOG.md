@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [4.13.0] - 2027-01-01
+
 Fixes for the gaps found while using `/create-video` on a real job, plus settings that were accepted and never sent.
 
 ### Added
@@ -266,6 +268,7 @@ If the migration produces an unexpected result, users can:
 - **Wire PixVerse into `video_sequence.py`** as a quality-tier alternative - needs a different shape than Kling's `multi_prompt` JSON array (PixVerse uses a single structured prompt + boolean toggle).
 
 [Unreleased]: https://github.com/juliandickie/creators-studio/compare/v4.12.1...HEAD
+[4.13.0]: https://github.com/juliandickie/creators-studio/releases/tag/v4.13.0
 [4.12.1]: https://github.com/juliandickie/creators-studio/releases/tag/v4.12.1
 [4.12.0]: https://github.com/juliandickie/creators-studio/releases/tag/v4.12.0
 [4.11.1]: https://github.com/juliandickie/creators-studio/releases/tag/v4.11.1

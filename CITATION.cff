@@ -13,8 +13,8 @@ authors:
 repository-code: "https://github.com/juliandickie/creators-studio"
 url: "https://www.skool.com/ai-marketing-hub-pro"
 license: MIT
-version: "4.12.1"
-date-released: "2026-12-09"
+version: "4.13.0"
+date-released: "2027-01-01"
 keywords:
   - ai-image-generation
   - claude-code

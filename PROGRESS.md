@@ -7,7 +7,7 @@
 
 - **Repo:** https://github.com/juliandickie/creators-studio
 - **Origin:** https://github.com/AgriciDaniel/banana-claude (forked at v1.4.1, detached at v2.1.0)
-- **Current version:** 4.12.1
+- **Current version:** 4.13.0
 - **Local path:** `/Users/juliandickie/code/creators-studio-project/creators-studio/`
 - **Plugin layout:** `.claude-plugin/` + `skills/create-image/` (image) + `skills/create-video/` (video) + `skills/create-transcript/` (speech-to-text) + `agents/`
 
@@ -1054,6 +1054,17 @@ Opened as PR #29, CI green, awaiting merge and tag. **Handoff:** [docs/SESSION-H
 5. Free live probes with the real key: `generate.py --resolution 3840x2160`, `edit.py` on a real image and the MCP server over stdio all print the new message in about 0.06 s. Run again with every request forced through a dead proxy, they print the same message, while a valid `2K` request through that proxy fails with "Connection refused". So no request leaves the machine. No paid calls this session.
 
 **Not done:** a paid live layer split of a photo over the 2K tier with the new size. The new size is within the probed rule (sizes of 4047 and 4070 patches rendered live in session 35).
+
+### Session 37 (2027-01-01) - v4.13.0 video settings that were dropped
+
+**Scope:** the nine gaps in the 2026-06-05 field notes on `/create-video`, plus settings that were accepted and never sent.
+
+1. Eight of the nine gaps still existed and are fixed. Gap 8 was already closed.
+2. VEO on Replicate now gets `image`, `last_frame`, `resolution` and `generate_audio` under its own names. Before, it dropped the frames and the resolution without a word.
+3. Added `--no-audio`, `--output-name` and `--multi-prompt`.
+4. 4K is refused for every video model. Google shut down VEO on its own API on 2026-10-22, and Replicate's VEO stops at 1080p.
+5. **One paid test, about $0.40.** VEO Fast, 4 seconds, 720p, no audio, with a drawn first frame. The clip's first frame matched the drawing (1.1 percent difference), it was 1280x720, and it had no sound track. Fast defaults to 1080p with audio, so both settings were sent. A last frame, `--multi-prompt` and the other models were not run live.
+6. Open: the dead Google VEO code is still in the scripts.
 
 ## Expansion Roadmap
 
