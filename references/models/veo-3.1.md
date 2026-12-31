@@ -17,7 +17,7 @@
 All three tiers:
 - `duration_s` ∈ {4, 6, 8} - enum, not range
 - `aspect_ratio` ∈ {`16:9`, `9:16`} - no 1:1 support
-- `resolution` ∈ {`720p`, `1080p`} for Lite/Fast; Standard adds `4K`
+- `resolution` ∈ {`720p`, `1080p`} for all three. Replicate has no 4K VEO. Google's own API does (`veo-3.1-generate-preview`, `veo-3.1-fast-generate-preview`)
 
 **Lite-specific conditional:** `resolution=1080p` requires `duration_s=8`. NOT machine-enforced by `_canonical.py` in v4.2.1 - Replicate's server-side rejection is the safety net. Documented in the registry entry's `canonical_constraints.conditional` field.
 

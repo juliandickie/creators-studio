@@ -120,19 +120,19 @@
       "canonical_constraints": {
         "duration_s": {"enum": [4, 6, 8]},
         "aspect_ratio": ["16:9", "9:16"],
-        "resolutions": ["720p", "1080p", "4K"]
+        "resolutions": ["720p", "1080p"]
       },
       "providers": {
         "replicate": {
           "slug": "google/veo-3.1",
-          "capabilities": ["audio_generation", "audio_toggle", "reference_images", "last_frame", "video_extension", "4k_output"],
+          "capabilities": ["audio_generation", "audio_toggle", "reference_images", "last_frame", "video_extension"],
           "pricing": {
             "mode": "per_second_by_audio",
             "rates": {"with_audio": 0.40, "without_audio": 0.20},
             "currency": "USD"
           },
           "availability": "GA",
-          "notes": "Highest-fidelity VEO. Only tier with 4K + video extension. Most expensive in the roster at $0.40/s with audio - use Kling v3 or VEO Lite for cost-sensitive workflows."
+          "notes": "Highest-fidelity VEO. Only tier with video extension. No 4K on Replicate, only on Google's own API. Most expensive in the roster at $0.40/s with audio - use Kling v3 or VEO Lite for cost-sensitive workflows."
         }
       }
     },

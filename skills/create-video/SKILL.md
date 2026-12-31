@@ -85,13 +85,26 @@ Use the **5-Part Video Framework**: Camera → Subject → Action → Setting �
 |-----------|-----------------------|------------------|----------------|
 | Duration | any integer 3-15s | {4, 6, 8} | 8s |
 | Aspect ratio | 16:9, 9:16, **1:1** | 16:9, 9:16 | 16:9 |
-| Resolution | 720p (standard) or 1080p (pro) | 720p, 1080p, 4K | 1080p |
+| Resolution | 720p (standard) or 1080p (pro) | 720p, 1080p (8s only on Lite and Google's API), 4K (Google's API only) | 1080p |
 
 ### Step 7: Call the video generation script
 
 ```bash
 # Default (Kling v3 Std as of v3.8.0)
 python3 ${CLAUDE_SKILL_DIR}/scripts/video_generate.py --prompt "..." --duration 8 --aspect-ratio 16:9 --resolution 1080p
+```
+
+Useful extras:
+
+- `--no-audio` when the video gets its own music or voice. The clip's own audio would be thrown away, and it costs less without it.
+- `--output-name S1.1_steam` for a file name you choose, so a batch is easy to stitch. It stops before generating if that file exists.
+- `--multi-prompt '[{"prompt": "...", "duration": 3}, ...]'` for up to 6 shots inside one Kling clip.
+
+**Calling the script from your own shell script.** The plugin's folder name changes with each version, so find it at run time and never save the path:
+
+```bash
+VIDEO_GENERATE="$(find "$HOME/.claude/plugins" "$HOME/Library/Application Support/Claude" -path '*create-video/scripts/video_generate.py' -print0 2>/dev/null | xargs -0 ls -t | head -1)"
+python3 "$VIDEO_GENERATE" --prompt "..." --output shots --output-name S1.1_steam
 ```
 
 As of v3.8.0, the default provider is **Kling v3 Std** via Replicate. Generation is async: the script submits the prediction, polls for completion (printing progress to stderr), and downloads the MP4 when done. **Typical Kling wall time: 3-6 minutes per call** - longer than VEO Lite's ~2 minutes, which is the trade-off for Kling's 7.5× lower cost and higher motion quality.
@@ -195,6 +208,13 @@ python3 ${CLAUDE_SKILL_DIR}/scripts/video_extend.py --input clip.mp4 --target-du
 | Reference-image guided | VEO any tier | 4-8s | Vertex | Kling does not support `referenceImages` |
 | Scene Extension v2 | Not recommended | - | - | **Deprecated in v3.8.0**. Use Kling shot list instead. |
 | Legacy 3.0 reproduction | `veo-3.0-generate-001` | 8s | Vertex (auto) | Match existing VEO 3.0 style (opt-in) |
+
+**Need 4K?** Kling stops at 1080p, and so does VEO on Replicate. There are two ways:
+
+1. Make the clip with Kling at 1080p, then upscale it. VEO's 4K is itself an AI upscale of a 1080p clip, so this can look as good or better.
+2. Use Google's own API: `--model veo-3.1-fast-generate-preview --resolution 4K --duration 8`, in 16:9 or 9:16. It needs the Google AI key.
+
+**One plan for both Kling and VEO?** Give every shot 4, 6 or 8 seconds. Kling takes any whole number from 3 to 15, and VEO refuses everything else.
 
 Default model: `kwaivgi/kling-v3-video` (Kling v3 Std). Default backend: `auto`
 (routes Replicate slugs to Kling, Vertex-only VEO features to Vertex, text-

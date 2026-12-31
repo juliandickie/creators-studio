@@ -7,6 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+Fixes for the gaps found while using `/create-video` on a real job, plus settings that were accepted and never sent.
+
+### Added
+
+- `video_generate.py --no-audio` makes a clip without audio, on Kling, VEO Standard, VEO Fast and PixVerse. It costs less on all but PixVerse, and the cost log records it.
+- `video_generate.py --output-name` sets the file name. It stops before generating if that file exists.
+- `video_generate.py --multi-prompt` sends up to 6 shots in one Kling clip. The docs described this and nothing could send it.
+- SKILL.md answers "Need 4K?", gives the durations that suit both Kling and VEO, and shows how to call the script from your own shell script.
+
+### Fixed
+
+- **VEO on Replicate ignored `--resolution`.** The setting was never sent, so every clip came back at the 1080p default, 4K requests included. It is now sent. Replicate's VEO models have no 4K, so 4K is refused before anything is paid for.
+- **VEO on Replicate ignored `--first-frame` and `--last-frame`.** They were sent under Kling's names for them. They now go under VEO's own names, `image` and `last_frame`.
+- **VEO on Google's API came back at 720p by default.** The script left the resolution out when it was 1080p, and Google's default is 720p. It is now always sent, and 4K goes as Google spells it, `4k`.
+- 1080p is made at 8 seconds only on Google's API and on VEO Lite. A shorter clip is now made at 720p, and the output, the result and the cost log all say 720p.
+- The help text and script notes name one config file, `~/.creators-studio/config.json`, and name ElevenLabs as the default music source.
+
 ## [4.12.1] - 2026-12-09
 
 ### Changed

@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """creators-studio -- multi-provider audio replacement pipeline (v3.7.4)
 
-Generates continuous TTS narration (ElevenLabs) + background music (Lyria 2 default,
-ElevenLabs Music alternative), mixes them with FFmpeg side-chain ducking, and
+Generates continuous TTS narration (ElevenLabs) + background music (ElevenLabs Music
+default since v3.8.3, Lyria alternative for negative prompts), mixes them with FFmpeg side-chain ducking, and
 audio-swaps the result into a target video. This is the v3.7.1+v3.7.2 architecture
 validated empirically in spikes 3 and 4 of the strategic reset session - see
 ROADMAP.md and references/audio-pipeline.md for context.
@@ -36,7 +36,7 @@ Architecture:
 Usage:
     audio_pipeline.py status                            Check API keys, ffmpeg, music sources, voice library
     audio_pipeline.py narrate --text "..." [--voice ROLE] [--out PATH]
-    audio_pipeline.py music --prompt "..." [--source lyria|elevenlabs] [--length-ms N] [--out PATH]
+    audio_pipeline.py music --prompt "..." [--source elevenlabs|lyria] [--length-ms N] [--out PATH]
     audio_pipeline.py mix --narration N.mp3 --music M.mp3 --out OUT.mp3
     audio_pipeline.py swap --video V.mp4 --audio A.mp3 --out OUT.mp4
     audio_pipeline.py pipeline --video V.mp4 --text "..." --music-prompt "..." --out OUT.mp4

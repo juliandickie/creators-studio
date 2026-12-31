@@ -326,7 +326,7 @@ class TestVEOSubmit(unittest.TestCase):
         body = json.loads(request.data.decode("utf-8"))
         self.assertEqual(body["input"]["duration"], 8)
         self.assertEqual(body["input"]["aspect_ratio"], "16:9")
-        # For non-Kling models, resolution is passed through as-is.
+        self.assertEqual(body["input"]["resolution"], "720p")
 
     @patch("scripts.backends._replicate.urllib.request.urlopen")
     def test_submit_veo_image_to_video(self, mock_urlopen):
@@ -349,18 +349,9 @@ class TestVEOSubmit(unittest.TestCase):
         call_args = mock_urlopen.call_args
         request = call_args[0][0]
         body = json.loads(request.data.decode("utf-8"))
-        # VEO on Replicate uses 'image' for image-to-video input per the
-        # dev-docs model card examples (`output = replicate.run("google/veo-3.1-lite",
-        # input={"image": "https://...", "prompt": "..."})`). The existing
-        # _TASK_PARAM_MAPS["image-to-video"] maps canonical start_image -> provider
-        # start_image (which works for Kling). If VEO rejects 'start_image' in
-        # practice, add a per-model field rename in submit() similar to the
-        # Kling resolution->mode translation.
-        #
-        # For this test: assert that SOME image field landed in the body. If
-        # the test needs adjustment later based on real VEO behavior, update here.
-        self.assertTrue("start_image" in body["input"] or "image" in body["input"],
-                        f"Neither 'start_image' nor 'image' in VEO body: {body['input']}")
+        # Replicate's VEO schema calls it "image" and ignores "start_image".
+        self.assertEqual(body["input"]["image"], "https://example.com/input.jpg")
+        self.assertNotIn("start_image", body["input"])
 
 
 class TestPixverseValidateParams(unittest.TestCase):

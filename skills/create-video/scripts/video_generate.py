@@ -176,10 +176,14 @@ VALID_RATIOS_BY_MODEL = {
 # PixVerse V6 maxes at 1080p per the model card pricing block.
 # v4.2.1: adds the Replicate VEO slugs (google/veo-3.1-lite) alongside the
 # legacy Vertex -001 IDs so the 4K gate works for both forms.
+# Replicate's schema for its VEO models lists 720p and 1080p only (checked 2027-01-01).
+# 4K is on Google's own API, through the preview IDs.
 MODELS_WITHOUT_4K = {
     "veo-3.1-lite-generate-001",
     "veo-3.0-generate-001",
     "kwaivgi/kling-v3-video",
+    "google/veo-3.1",
+    "google/veo-3.1-fast",
     "google/veo-3.1-lite",
     "pixverse/pixverse-v6",
 }
@@ -419,8 +423,8 @@ def _submit_gemini_api(prompt, model, duration, ratio, resolution, api_key,
         },
     }
 
-    if resolution != DEFAULT_RESOLUTION:
-        body["parameters"]["resolution"] = resolution
+    # Always sent, because Google's default is 720p and this script's is 1080p.
+    body["parameters"]["resolution"] = "4k" if resolution == "4K" else resolution
 
     if negative_prompt:
         body["parameters"]["negativePrompt"] = negative_prompt
@@ -442,7 +446,8 @@ def _submit_gemini_api(prompt, model, duration, ratio, resolution, api_key,
 def _submit_replicate(prompt, model, duration, ratio, resolution,
                       replicate_creds,
                       first_frame=None, last_frame=None, ref_images=None,
-                      negative_prompt=None, seed=None, video_input=None):
+                      negative_prompt=None, seed=None, video_input=None,
+                      audio=True, multi_prompt=None):
     """POST to Replicate's predictions API.
 
     v4.2.1: handles both Kling v3 Std and the VEO 3.1 family (google/veo-3.1,
@@ -464,7 +469,7 @@ def _submit_replicate(prompt, model, duration, ratio, resolution,
             resolution=resolution, replicate_creds=replicate_creds,
             first_frame=first_frame, last_frame=last_frame,
             ref_images=ref_images, negative_prompt=negative_prompt,
-            seed=seed, video_input=video_input,
+            seed=seed, video_input=video_input, audio=audio,
         )
 
     # PixVerse V6 also uses the ReplicateBackend ABC path. Same dispatch
@@ -478,7 +483,7 @@ def _submit_replicate(prompt, model, duration, ratio, resolution,
             resolution=resolution, replicate_creds=replicate_creds,
             first_frame=first_frame, last_frame=last_frame,
             ref_images=ref_images, negative_prompt=negative_prompt,
-            seed=seed, video_input=video_input,
+            seed=seed, video_input=video_input, audio=audio,
         )
 
     # Kling path (preserved from v3.8.0) - uses the legacy Kling-specific
@@ -492,7 +497,8 @@ def _submit_replicate(prompt, model, duration, ratio, resolution,
     if video_input:
         _error_exit(
             "--video-input (Scene Extension v2) is not supported by Kling v3 Std. "
-            "Kling's extended workflow uses multi_prompt chain via video_sequence.py. "
+            "For several shots in one clip of up to 15 seconds use --multi-prompt, "
+            "and for anything longer use video_sequence.py. "
             "If you specifically need VEO Scene Extension v2, use "
             "--provider veo and acknowledge the spike 5 findings."
         )
@@ -539,6 +545,7 @@ def _submit_replicate(prompt, model, duration, ratio, resolution,
             end_image=end_image_uri,
             prompt=prompt,
             negative_prompt=negative_prompt,
+            multi_prompt=multi_prompt,
         )
     except replicate.ReplicateValidationError as e:
         _error_exit(f"Kling parameter validation failed: {e}")
@@ -552,6 +559,8 @@ def _submit_replicate(prompt, model, duration, ratio, resolution,
         negative_prompt=negative_prompt,
         start_image=start_image_uri,
         end_image=end_image_uri,
+        multi_prompt=multi_prompt,
+        generate_audio=audio,
     )
     url = replicate.build_predictions_url(model)
 
@@ -584,7 +593,8 @@ def _submit_replicate(prompt, model, duration, ratio, resolution,
 
 def _submit_replicate_via_backend(*, prompt, model, duration, ratio, resolution,
                                    replicate_creds, first_frame, last_frame,
-                                   ref_images, negative_prompt, seed, video_input):
+                                   ref_images, negative_prompt, seed, video_input,
+                                   audio):
     """VEO-on-Replicate path (v4.2.1). Uses the generic ReplicateBackend ABC
     to submit via canonical params + _TASK_PARAM_MAPS translation.
 
@@ -612,6 +622,8 @@ def _submit_replicate_via_backend(*, prompt, model, duration, ratio, resolution,
         "prompt": prompt,
         "duration_s": duration,
         "aspect_ratio": ratio,
+        "resolution": resolution,
+        "audio_enabled": audio,
     }
     if negative_prompt:
         canonical_params["negative_prompt"] = negative_prompt
@@ -631,17 +643,6 @@ def _submit_replicate_via_backend(*, prompt, model, duration, ratio, resolution,
             )
         except replicate.ReplicateValidationError as e:
             _error_exit(f"{encode_label} last-frame encode failed: {e}")
-
-    # PixVerse-specific canonical extras. Submit()'s pixverse block reads
-    # these from canonical_params (they're not in _TASK_PARAM_MAPS for
-    # text-to-video / image-to-video). VEO's path ignores these keys.
-    if is_pixverse:
-        canonical_params["resolution"] = resolution
-        # Plugin convention: audio is on by default. PixVerse's API default
-        # is false. A future PR can add a CLI flag to override; for now,
-        # always emit true.
-        canonical_params["audio_enabled"] = True
-        # multi_shot defaults to false. A future PR can add a CLI flag.
 
     # Build a minimal config dict for ReplicateBackend._api_key().
     config = {
@@ -805,7 +806,11 @@ def _poll_operation(*, backend, operation_name, api_key, replicate_creds,
     return _poll_gemini_api(operation_name, api_key, interval, max_wait)
 
 
-def _save_video_gemini_api(response, output_dir, api_key=None):
+def _timestamp_name():
+    return f"video_{datetime.now().strftime('%Y%m%d_%H%M%S_%f')}"
+
+
+def _save_video_gemini_api(response, output_dir, api_key=None, output_name=None):
     """Save video from a Gemini API poll response. Returns the output path.
 
     The Gemini API returns a response shape that's been through at least
@@ -838,9 +843,7 @@ def _save_video_gemini_api(response, output_dir, api_key=None):
 
     out = Path(output_dir)
     out.mkdir(parents=True, exist_ok=True)
-    timestamp = datetime.now().strftime("%Y%m%d_%H%M%S_%f")
-    filename = f"video_{timestamp}.mp4"
-    output_path = (out / filename).resolve()
+    output_path = (out / f"{output_name or _timestamp_name()}.mp4").resolve()
 
     if b64:
         _progress({"status": "saving", "source": "base64"})
@@ -867,7 +870,7 @@ def _save_video_gemini_api(response, output_dir, api_key=None):
     return str(output_path)
 
 
-def _save_video_replicate(output_url, output_dir):
+def _save_video_replicate(output_url, output_dir, output_name=None):
     """Download a video from Replicate's delivery URL and save it locally.
 
     Replicate returns a pre-signed URL on succeeded predictions that's
@@ -877,9 +880,7 @@ def _save_video_replicate(output_url, output_dir):
     """
     out = Path(output_dir)
     out.mkdir(parents=True, exist_ok=True)
-    timestamp = datetime.now().strftime("%Y%m%d_%H%M%S_%f")
-    filename = f"video_{timestamp}.mp4"
-    output_path = (out / filename).resolve()
+    output_path = (out / f"{output_name or _timestamp_name()}.mp4").resolve()
 
     _progress({
         "status": "downloading",
@@ -902,7 +903,7 @@ def _save_video_replicate(output_url, output_dir):
     return str(output_path)
 
 
-def _save_video(*, backend, poll_result, output_dir, api_key=None):
+def _save_video(*, backend, poll_result, output_dir, api_key=None, output_name=None):
     """Dispatch save to the right backend.
 
     v4.2.1: Vertex branch removed.
@@ -918,8 +919,8 @@ def _save_video(*, backend, poll_result, output_dir, api_key=None):
                 f"_save_video called for Replicate with status={status!r}; "
                 f"expected 'done'. Caller bug."
             )
-        return _save_video_replicate(output_url, output_dir)
-    return _save_video_gemini_api(poll_result, output_dir, api_key=api_key)
+        return _save_video_replicate(output_url, output_dir, output_name)
+    return _save_video_gemini_api(poll_result, output_dir, api_key=api_key, output_name=output_name)
 
 
 def _normalize_provider(provider, model_slug):
@@ -1014,6 +1015,16 @@ def main():
                         help=f"Max wait seconds (default: {DEFAULT_MAX_WAIT})")
     parser.add_argument("--output", default=str(OUTPUT_DIR),
                         help=f"Output directory (default: {OUTPUT_DIR})")
+    parser.add_argument("--output-name", default=None,
+                        help="File name for the clip, without a folder. Stops before "
+                             "generating if that file exists (default: video_<timestamp>)")
+    parser.add_argument("--no-audio", action="store_true",
+                        help="Make the clip without audio, for a video that gets its own music "
+                             "or voice. Costs less on Kling, VEO Standard and VEO Fast")
+    parser.add_argument("--multi-prompt", default=None,
+                        help='Kling only. Up to 6 shots in one clip, as a JSON array: '
+                             '[{"prompt": "...", "duration": 3}, ...]. The shot durations '
+                             'must add up to --duration')
     # Backend selection (v3.6.0). v4.2.1: 'vertex-ai' is deprecated and auto-
     # routes to 'replicate' with a DeprecationWarning. All VEO 3.1 traffic
     # goes through Replicate now.
@@ -1033,7 +1044,7 @@ def main():
                         help="DEPRECATED in v4.2.1 - Vertex AI retired. Flag is ignored.")
     parser.add_argument("--replicate-key", default=None,
                         help="Replicate API token (for Kling v3 Std + VEO 3.1 family). "
-                             "Loads from REPLICATE_API_TOKEN env or ~/.banana/config.json "
+                             "Loads from REPLICATE_API_TOKEN env or ~/.creators-studio/config.json "
                              "replicate_api_token field if unset. Set via "
                              "`python3 skills/create-image/scripts/setup_mcp.py --replicate-key TOKEN`.")
 
@@ -1148,9 +1159,35 @@ def main():
     if args.resolution == "4K" and args.model in MODELS_WITHOUT_4K:
         _error_exit(
             f"{args.model} does not support 4K. "
-            f"Use --resolution 1080p, or switch to 'google/veo-3.1' / "
-            f"'google/veo-3.1-fast' (Replicate VEO Standard / Fast) for 4K output."
+            f"Use --resolution 1080p and upscale it, or use --model "
+            f"veo-3.1-generate-preview or veo-3.1-fast-generate-preview "
+            f"(Google's own API) at 8 seconds."
         )
+    # Google serves 1080p and 4K at 8 seconds only on these, and Lite is the same.
+    if args.duration != 8 and (backend == BACKEND_GEMINI_API or args.model == "google/veo-3.1-lite"):
+        if args.resolution == "4K":
+            _error_exit(f"{args.model} makes 4K at 8 seconds only. Use --duration 8.")
+        if args.resolution == "1080p":
+            _progress({
+                "status": "resolution_downgraded",
+                "reason": f"{args.model} makes 1080p at 8 seconds only",
+                "from": "1080p",
+                "to": "720p",
+            })
+            args.resolution = "720p"
+
+    if args.no_audio and (backend == BACKEND_GEMINI_API or args.model == "google/veo-3.1-lite"):
+        _error_exit(f"{args.model} always makes audio. Drop --no-audio, or use Kling, "
+                    f"google/veo-3.1, google/veo-3.1-fast or pixverse/pixverse-v6.")
+    if args.multi_prompt and not args.model.startswith("kwaivgi/kling-"):
+        _error_exit(f"--multi-prompt is a Kling feature. {args.model} does not have it.")
+    if args.output_name is not None:
+        name = args.output_name.removesuffix(".mp4")
+        if not name.strip(". ") or Path(name).name != name or "\\" in name:
+            _error_exit(f"--output-name must be a plain file name, got {args.output_name!r}.")
+        if (Path(args.output) / f"{name}.mp4").exists():
+            _error_exit(f"{Path(args.output) / name}.mp4 already exists. Choose another --output-name.")
+        args.output_name = name
 
     if args.reference_image and len(args.reference_image) > 3:
         _error_exit("Maximum 3 reference images allowed")
@@ -1203,6 +1240,8 @@ def main():
     )
     if backend == BACKEND_GEMINI_API:
         submit_kwargs["api_key"] = api_key
+    else:
+        submit_kwargs.update(audio=not args.no_audio, multi_prompt=args.multi_prompt)
 
     operation_name = _submit_operation(
         backend=backend,
@@ -1224,6 +1263,7 @@ def main():
         poll_result=poll_result,
         output_dir=args.output,
         api_key=api_key,
+        output_name=args.output_name,
     )
     gen_time = round(time.time() - gen_start, 1)
 
@@ -1233,6 +1273,7 @@ def main():
         "duration": args.duration,
         "aspect_ratio": args.aspect_ratio,
         "resolution": args.resolution,
+        "audio": not args.no_audio,
         "prompt": args.prompt,
         "generation_time_seconds": gen_time,
         "backend": backend,
@@ -1256,7 +1297,7 @@ def main():
 
     print(json.dumps(result, indent=2))
 
-    # Log cost to ~/.banana/costs.json (v3.8.3+). Shell out to cost_tracker.py
+    # Log cost to costs.json in the config folder (v3.8.3+). Shell out to cost_tracker.py
     # to avoid cross-skill imports. v4.2.1: cost logging now passes resolution
     # + --duration-s + --audio-enabled separately for ALL models. _lookup_cost()
     # dispatches on which fields the model's pricing mode needs; unused fields
@@ -1264,10 +1305,6 @@ def main():
     # that was fragile (would miss a future non-Kling 2D-audio model) AND that
     # previously had a NameError bug - `model` without `args.` prefix - which
     # the outer try/except swallowed so every Kling cost log silently failed.
-    # TODO(v4.2.x): thread a --no-audio CLI flag through to generate_audio=False.
-    # Currently Kling always uses generate_audio=True (see build_kling_request_body
-    # in scripts/backends/_replicate.py). When that changes, the hardcoded "true"
-    # below needs to honor the actual user setting via args.<flag>.
     try:
         _cost_tracker = str(Path(__file__).resolve().parent.parent.parent / "create-image" / "scripts" / "cost_tracker.py")
         _prompt_summary = (args.prompt or "")[:80]
@@ -1277,7 +1314,7 @@ def main():
                 "--model", args.model,
                 "--resolution", args.resolution,
                 "--duration-s", str(args.duration),
-                "--audio-enabled", "true",
+                "--audio-enabled", "false" if args.no_audio else "true",
                 "--prompt", _prompt_summary,
             ],
             capture_output=True, timeout=5, check=False,

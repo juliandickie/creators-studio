@@ -181,9 +181,15 @@ plugin; use GA IDs for new work.
 VEO's 4K output (3840×2160) is produced by AI-powered upscaling from a
 1080p base generation, not native 4K rendering. The upscale step is
 included in the base price, which is why 4K costs the same as 1080p for
-the Standard tier. This is also why 4K is only offered on Standard: the
-upscale quality is tuned for the flagship tier and not ported down to
-Lite/Fast.
+the Standard tier.
+
+**Where 4K works (checked 2027-01-01).** Google's own API makes 4K on
+`veo-3.1-generate-preview` and `veo-3.1-fast-generate-preview`, at 8 seconds
+only. Replicate's VEO models take 720p or 1080p only, so `video_generate.py`
+refuses 4K for every `google/veo-3.1*` slug. 1080p is also 8 seconds only on
+Google's API and on Lite. The script makes a shorter clip at 720p and says so.
+Sources: [Google's Veo guide](https://ai.google.dev/gemini-api/docs/veo) and
+Replicate's schema for [google/veo-3.1](https://replicate.com/google/veo-3.1/api/schema).
 
 ## Pricing Table
 
@@ -222,7 +228,7 @@ Lite as a $1.60 review pass before committing to the final render.
 
 | Feature | Standard | Fast | Lite | Legacy 3.0 |
 |---|---|---|---|---|
-| 4K output | ✅ (AI upscale) | ✅ (AI upscale) | ❌ | ❌ |
+| 4K output (Google's API only) | ✅ (AI upscale) | ✅ (AI upscale) | ❌ | ❌ |
 | Text-to-video | ✅ both backends | ✅ both backends | ✅ Vertex | ✅ Vertex |
 | Image-to-video (`--first-frame`) | ✅ Vertex | ✅ Vertex | ✅ Vertex | ✅ Vertex |
 | First+last frame interpolation | ✅ Vertex (v3.6.1+) | ✅ Vertex (v3.6.1+) | ✅ Vertex (v3.6.1+) | ❌ (not supported by model) |

@@ -1473,7 +1473,7 @@ def main():
             "Kling's quality is cheap enough that a separate draft tier no "
             "longer makes sense. veo-backup is the opt-in VEO 3.1 Lite path "
             "for workflows that specifically want VEO output reviewed against "
-            "Kling - requires vertex_api_key in ~/.banana/config.json and "
+            "Kling - requires vertex_api_key in ~/.creators-studio/config.json and "
             "you should review the spike 5 findings at "
             "spikes/v3.8.0-provider-bakeoff/writeup/v3.8.0-bakeoff-findings.md "
             "before committing to VEO for production work. "

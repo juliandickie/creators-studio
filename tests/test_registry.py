@@ -114,9 +114,9 @@ class TestV42SubprojectBEntries(unittest.TestCase):
         self.assertEqual(pricing["rates"]["with_audio"], 0.15)
         self.assertEqual(pricing["rates"]["without_audio"], 0.10)
 
-    def test_veo_standard_4k_in_resolutions(self):
+    def test_veo_standard_has_no_4k_on_replicate(self):
         m = self.r.get_model("veo-3.1")
-        self.assertIn("4K", m.canonical_constraints["resolutions"])
+        self.assertEqual(m.canonical_constraints["resolutions"], ["720p", "1080p"])
 
     def test_veo_lite_duration_is_enum(self):
         m = self.r.get_model("veo-3.1-lite")
