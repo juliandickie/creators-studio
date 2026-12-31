@@ -62,7 +62,7 @@ If user mentions a named character, product, or object:
 python3 ${CLAUDE_SKILL_DIR}/../create-image/scripts/assets.py list
 python3 ${CLAUDE_SKILL_DIR}/../create-image/scripts/assets.py show NAME
 ```
-Pass `reference_images[]` to VEO (up to 3 per shot). Append `consistency_notes` to the prompt. See `references/image-to-video.md`.
+Make a start frame from `reference_images[]` and pass it as `--first-frame`. VEO through Replicate takes no reference images here. Append `consistency_notes` to the prompt. See `references/image-to-video.md`.
 
 ### Step 4: Select Video Domain Mode
 
@@ -85,13 +85,26 @@ Use the **5-Part Video Framework**: Camera → Subject → Action → Setting �
 |-----------|-----------------------|------------------|----------------|
 | Duration | any integer 3-15s | {4, 6, 8} | 8s |
 | Aspect ratio | 16:9, 9:16, **1:1** | 16:9, 9:16 | 16:9 |
-| Resolution | 720p (standard) or 1080p (pro) | 720p, 1080p, 4K | 1080p |
+| Resolution | 720p (standard) or 1080p (pro) | 720p, 1080p (8s only on Lite) | 1080p |
 
 ### Step 7: Call the video generation script
 
 ```bash
 # Default (Kling v3 Std as of v3.8.0)
 python3 ${CLAUDE_SKILL_DIR}/scripts/video_generate.py --prompt "..." --duration 8 --aspect-ratio 16:9 --resolution 1080p
+```
+
+Useful extras:
+
+- `--no-audio` when the video gets its own music or voice. The clip's own audio would be thrown away, and it costs less without it.
+- `--output-name S1.1_steam` for a file name you choose, so a batch is easy to stitch. It stops before generating if that file exists.
+- `--multi-prompt '[{"prompt": "...", "duration": 3}, ...]'` for up to 6 shots inside one Kling clip.
+
+**Calling the script from your own shell script.** The plugin's folder name changes with each version, so find it at run time and never save the path:
+
+```bash
+VIDEO_GENERATE="$(find "$HOME/.claude/plugins" "$HOME/Library/Application Support/Claude" -path '*create-video/scripts/video_generate.py' -print0 2>/dev/null | xargs -0 ls -t | head -1)"
+python3 "$VIDEO_GENERATE" --prompt "..." --output shots --output-name S1.1_steam
 ```
 
 As of v3.8.0, the default provider is **Kling v3 Std** via Replicate. Generation is async: the script submits the prediction, polls for completion (printing progress to stderr), and downloads the MP4 when done. **Typical Kling wall time: 3-6 minutes per call** - longer than VEO Lite's ~2 minutes, which is the trade-off for Kling's 7.5× lower cost and higher motion quality.
@@ -189,16 +202,16 @@ python3 ${CLAUDE_SKILL_DIR}/scripts/video_extend.py --input clip.mp4 --target-du
 |----------|-------|----------|---------|------|
 | **Default (everything)** | **`kwaivgi/kling-v3-video`** | **3-15s** | **Replicate (auto)** | **v3.8.0+ default. $0.16/8s at 1080p pro mode.** |
 | Instagram square | `kwaivgi/kling-v3-video` | 8s | Replicate | Kling is the ONLY plugin-registered model with 1:1 support |
-| Speed-critical iteration | `veo-3.1-lite-generate-001` | 4-8s | Vertex | ~2 min wall time vs Kling's 3-6 min - trade quality for speed |
-| VEO output comparison | `veo-3.1-lite-generate-001` | 4-8s | Vertex | Explicit VEO opt-in. **Warn user about spike 5 findings.** |
-| 4K output | `veo-3.1-generate-preview` / `veo-3.1-fast-generate-preview` | 4-8s | Gemini API | Kling maxes at 1080p pro |
-| Reference-image guided | VEO any tier | 4-8s | Vertex | Kling does not support `referenceImages` |
+| Speed-critical iteration | `google/veo-3.1-lite` | 4-8s | Replicate | ~2 min wall time vs Kling's 3-6 min - trade quality for speed |
+| VEO output comparison | `google/veo-3.1-lite` | 4-8s | Replicate | Explicit VEO opt-in. **Warn user about spike 5 findings.** |
 | Scene Extension v2 | Not recommended | - | - | **Deprecated in v3.8.0**. Use Kling shot list instead. |
-| Legacy 3.0 reproduction | `veo-3.0-generate-001` | 8s | Vertex (auto) | Match existing VEO 3.0 style (opt-in) |
+
+**Need 4K?** No video model here makes it. Make the clip at 1080p and upscale it in a tool such as Topaz Video. VEO's old 4K was itself an AI upscale of a 1080p clip, and it went when Google shut down VEO on its own API on 2026-10-22.
+
+**One plan for both Kling and VEO?** Give every shot 4, 6 or 8 seconds. Kling takes any whole number from 3 to 15, and VEO refuses everything else.
 
 Default model: `kwaivgi/kling-v3-video` (Kling v3 Std). Default backend: `auto`
-(routes Replicate slugs to Kling, Vertex-only VEO features to Vertex, text-
-only VEO preview IDs to Gemini API). **VEO is opt-in backup only** as of
+(routes Replicate slugs to Kling, and every VEO model ID to VEO on Replicate). **VEO is opt-in backup only** as of
 v3.8.0 - always prefer Kling unless the user specifically requests VEO.
 
 **Replicate setup** (1 minute, one-time): add `replicate_api_token` to
@@ -206,11 +219,6 @@ v3.8.0 - always prefer Kling unless the user specifically requests VEO.
 the token is already in place - no new setup needed. Otherwise:
 `python3 skills/create-image/scripts/setup_mcp.py --replicate-key YOUR_TOKEN`.
 Get a token at https://replicate.com/account/api-tokens.
-
-**Vertex AI setup** (for opt-in VEO backup, 3 minutes, one-time): add
-`vertex_api_key`, `vertex_project_id`, and `vertex_location` to
-`~/.creators-studio/config.json`. See `references/veo-models.md` → Backend Availability
-for the bound-to-service-account API key creation steps.
 
 ## Audio Quick Guide
 
@@ -228,7 +236,7 @@ See `references/video-audio.md` for VEO-native audio prompting and the 12 empiri
 
 **When to use:** the user is producing a multi-clip stitched sequence and (a) wants narration over visible characters, OR (b) wants a continuous music bed without seams at clip boundaries, OR (c) wants a custom-designed branded narrator voice instead of VEO's emergent voice, OR (d) wants higher-fidelity music than VEO's emergent bed (Lyria 2 is 48kHz/192kbps stereo).
 
-**What it does:** strips the VEO video's audio entirely and replaces it with continuous ElevenLabs TTS narration + background music (**Google Lyria 2 by default** as of v3.7.2, ElevenLabs Music as the alternative) + FFmpeg ducked mix. The TTS and music API calls run in parallel for ~12s total latency.
+**What it does:** strips the VEO video's audio entirely and replaces it with continuous ElevenLabs TTS narration + background music (**ElevenLabs Music by default** as of v3.8.3, Google Lyria as the alternative) + FFmpeg ducked mix. The TTS and music API calls run in parallel for ~12s total latency.
 
 **Music source choice (v3.8.3):** ElevenLabs Music is the default after a 12-genre blind A/B bake-off produced a decisive ElevenLabs 12-0 sweep over Lyria (session 19, 2026-04-16). Use `--music-source lyria` when you need `--negative-prompt` exclusion or lack an ElevenLabs subscription. See `references/audio-pipeline.md` for the full decision matrix and bake-off results.
 

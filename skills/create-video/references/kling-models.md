@@ -85,6 +85,9 @@ Example for a 15-second 3-shot narrative:
 }
 ```
 
+Pass it with `video_generate.py --multi-prompt '[{"prompt": "...", "duration": 5}, ...]' --duration 15`.
+`video_sequence.py` does not use it. It makes one Kling call per shot instead.
+
 Constraints:
 - **Max 6 shots** per call
 - **Min 1 second per shot**
@@ -238,8 +241,8 @@ subcommand - not a priority for v3.9.0.
 
 - If the user explicitly requests VEO after reviewing the spike 5 findings
   (`--provider veo --tier lite`)
-- If the user needs 4K resolution (Kling maxes at 1080p pro mode; VEO Fast
-  and Standard preview IDs support 4K)
+- If the user needs 4K resolution. Kling stops at 1080p. See "Need 4K?" under
+  Model Routing in SKILL.md
 - If the user needs video editing mode (not supported by Kling v3 Std; Kling
   v3 Omni has it but was deferred from spike 5 Phase 1 for 25+ min wall time)
 - If the user needs VEO-style multi-reference-image-guided generation (Kling

@@ -197,6 +197,20 @@ def _veo_cost(model, duration_seconds):
     return round(rate * duration_seconds, 4)
 
 
+def _shot_resolution(shot, plan, override=None):
+    """The resolution to make this shot at.
+
+    VEO Lite makes 1080p at 8 seconds only. One shorter Lite shot takes every 1080p shot in
+    the sequence to 720p, because clips of different sizes do not stitch.
+    """
+    resolution = shot.get("resolution") or plan.get("resolution") or DEFAULT_SEQUENCE_RESOLUTION
+    if resolution == "1080p" and any(
+            "veo-3.1-lite" in _resolve_shot_model(s, plan, override=override)
+            and s.get("duration", DEFAULT_SHOT_DURATION) != 8 for s in plan["shots"]):
+        return "720p"
+    return resolution
+
+
 def _resolve_shot_model(shot, plan, override=None):
     """3-level cascade: CLI override → shot["model"] → plan["model"] → default."""
     return (
@@ -895,7 +909,7 @@ def _build_review_sheet(plan, storyboard_dir, *, override_model=None, plan_path=
     shots = plan.get("shots", [])
     shot_count = len(shots)
     sequence_model = plan.get("model") or DEFAULT_SEQUENCE_MODEL
-    sequence_resolution = plan.get("resolution") or DEFAULT_SEQUENCE_RESOLUTION
+    sequence_resolution = _shot_resolution({}, plan)
 
     # Totals across the sequence.
     total_duration = sum(s.get("duration", DEFAULT_SHOT_DURATION) for s in shots)
@@ -931,7 +945,7 @@ def _build_review_sheet(plan, storyboard_dir, *, override_model=None, plan_path=
         duration = shot.get("duration", DEFAULT_SHOT_DURATION)
         shot_type = shot.get("type", "content") or "content"
         model = _resolve_shot_model(shot, plan, override=override_model)
-        resolution = shot.get("resolution") or sequence_resolution
+        resolution = _shot_resolution(shot, plan)
         use_interpolation = bool(shot.get("use_veo_interpolation"))
         per_shot_cost = _veo_cost(model, duration) or 0.0
         video_cost += per_shot_cost
@@ -1211,7 +1225,6 @@ def cmd_generate(args):
         _error_exit(f"Video generation script not found: {video_script}")
 
     override = QUALITY_TIER_MODELS.get(getattr(args, "quality_tier", None))
-    sequence_resolution = plan.get("resolution") or DEFAULT_SEQUENCE_RESOLUTION
 
     results = []
     total_cost = 0.0
@@ -1241,7 +1254,7 @@ def cmd_generate(args):
 
         duration = shot.get("duration", DEFAULT_SHOT_DURATION)
         model = _resolve_shot_model(shot, plan, override=override)
-        resolution = shot.get("resolution") or sequence_resolution
+        resolution = _shot_resolution(shot, plan, override)
 
         _progress({
             "status": "generating_clip",
@@ -1249,6 +1262,8 @@ def cmd_generate(args):
             "duration": duration,
             "model": model,
             "resolution": resolution,
+            **({"note": "720p to match a VEO Lite shot under 8 seconds"}
+               if resolution == "720p" and _shot_resolution(shot, plan | {"shots": []}) == "1080p" else {}),
             "mode": "first-frame-only" if use_interpolation else "first-and-last-frame",
         })
 
@@ -1283,7 +1298,7 @@ def cmd_generate(args):
             "clip": clip_dst,
             "duration": duration,
             "model": model,
-            "resolution": resolution,
+            "resolution": result.get("resolution", resolution),
             "cost": round(per_shot_cost, 4),
         })
 
@@ -1473,7 +1488,7 @@ def main():
             "Kling's quality is cheap enough that a separate draft tier no "
             "longer makes sense. veo-backup is the opt-in VEO 3.1 Lite path "
             "for workflows that specifically want VEO output reviewed against "
-            "Kling - requires vertex_api_key in ~/.banana/config.json and "
+            "Kling - requires vertex_api_key in ~/.creators-studio/config.json and "
             "you should review the spike 5 findings at "
             "spikes/v3.8.0-provider-bakeoff/writeup/v3.8.0-bakeoff-findings.md "
             "before committing to VEO for production work. "

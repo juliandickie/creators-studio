@@ -187,7 +187,7 @@ def main():
     parser.add_argument(
         "--replicate-key", default=None,
         help="Replicate API token. Loads from REPLICATE_API_TOKEN env var "
-             "or ~/.banana/config.json replicate_api_token field if unset.",
+             "or ~/.creators-studio/config.json replicate_api_token field if unset.",
     )
     parser.add_argument(
         "--poll-interval", type=int, default=DEFAULT_POLL_INTERVAL,
@@ -259,7 +259,7 @@ def main():
     }
     print(json.dumps(result, indent=2))
 
-    # Log cost to ~/.banana/costs.json. Shell out to cost_tracker.py for
+    # Log cost to costs.json in the config folder. Shell out to cost_tracker.py for
     # consistency with video_generate.py / video_lipsync.py. Best-effort;
     # never block output on cost-logging failure.
     try:

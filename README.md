@@ -12,7 +12,7 @@
 Let an AI that's been trained on the best practices for every model write the prompts for you, instead of spending hours teaching yourself to prompt-engineer a moving target.
 
 [![Claude Code Skill](https://img.shields.io/badge/Claude%20Code-Skill-blue)](https://claude.ai/claude-code)
-[![Version](https://img.shields.io/badge/version-4.12.1-coral)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-4.13.0-coral)](CHANGELOG.md)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
 <details>
@@ -163,7 +163,7 @@ Claude walks you through the key setup conversationally. Your key is saved to `~
 
 > **Image cost:** about $0.05 per 2K image on Nano Banana 3. The current Gemini image models have no free tier.
 >
-> **Video generation (paid):** Kling v3 Std at $0.02/s via Replicate ($0.16 per 8s clip). VEO 3.1 opt-in backup requires Google Cloud billing.
+> **Video generation (paid):** Kling v3 Std at $0.02/s via Replicate ($0.16 per 8s clip). VEO 3.1, the opt-in backup, uses the same Replicate token.
 
 ### Test it
 
@@ -196,17 +196,9 @@ The image fallback chain is automatic: MCP → Direct Gemini API → Replicate. 
 </details>
 
 <details>
-<summary><b>🎬 Optional: VEO 3.1 video (Vertex AI, paid)</b></summary>
+<summary><b>🎬 Optional: VEO 3.1 video (Replicate, paid)</b></summary>
 
-VEO is the opt-in backup for video. For full VEO capabilities (Lite at $0.05/s, image-to-video, Scene Extension v2, GA `-001` IDs) you need a Vertex AI API key. Add three fields to `~/.creators-studio/config.json` (v4.2.2+; or `~/.banana/config.json` on older installs):
-
-```json
-{
-  "vertex_api_key": "...",
-  "vertex_project_id": "my-project-123",
-  "vertex_location": "us-central1"
-}
-```
+VEO is the opt-in backup for video. It runs through Replicate and needs only the Replicate token you already use for Kling. Google shut down VEO on its own API on 2026-10-22.
 
 Invoke via `/create-video generate "..." --provider veo --tier {lite|fast|standard}`.
 
@@ -504,7 +496,14 @@ creators-studio/                       # Claude Code Plugin
 ## Release History
 
 <details open>
-<summary><b>🧩 v4.12.0 and v4.12.1 (current) - Nano Banana 3, transparency, layers and 8K · 2026-12-09</b></summary>
+<summary><b>🎬 v4.13.0 (current) - Video settings that reach the model · 2027-01-01</b></summary>
+
+Your first frame, last frame and resolution now reach Google VEO, so the clip starts from your picture at the size you asked for. You can also make a clip without sound for less, name the file yourself, and put up to six shots in one Kling clip.
+
+</details>
+
+<details>
+<summary><b>🧩 v4.12.0 and v4.12.1 - Nano Banana 3, transparency, layers and 8K · 2026-12-09</b></summary>
 
 Nano Banana 3 gives you real transparent PNGs, one-command cutouts, layer splits, upscaling, editable SVG, 8K and exact pixel sizes, at the same price as before. In a blind test it beat Seedream 5 on 7 of 10 comparisons, so Seedream stays on hand as a second opinion.
 

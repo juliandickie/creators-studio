@@ -19,7 +19,7 @@ spike 5 (94 generations, ~$53 spend) proved:
    does not.
 
 **VEO is still callable** via `--provider veo --tier {lite|fast|standard}`
-(default: `lite`) for workflows where the user specifically wants to review
+(default: `fast`) for workflows where the user specifically wants to review
 VEO output against Kling. But **it is never auto-selected in v3.8.0+**.
 
 When routing a request to VEO, the orchestrator should warn the user:
@@ -95,15 +95,10 @@ VEO 3.1 is served via two different Google API backends with **different
 model coverage**. The plugin supports both, with `--backend auto`
 (default) routing each request to the right one.
 
-| Backend | Auth | Plugin support | Available models |
-|---|---|---|---|
-| **Gemini API** (`generativelanguage.googleapis.com`) | `google_ai_api_key` in `~/.creators-studio/config.json` | ✅ Since v3.0.0 | Standard preview (`veo-3.1-generate-preview`), Fast preview (`veo-3.1-fast-generate-preview`) - text-to-video only |
-| **Vertex AI** (`*-aiplatform.googleapis.com`) | `vertex_api_key` (bound to a service account) + `vertex_project_id` + `vertex_location` in `~/.creators-studio/config.json` | ✅ **Since v3.6.0** | All of the above **plus** Lite (`veo-3.1-lite-generate-001`), Legacy 3.0 (`veo-3.0-generate-001`), GA `-001` IDs for Standard/Fast, image-to-video (first-frame, last-frame, reference images), and Scene Extension v2 (`--video-input`) |
-
-**What this means in practice:**
-
-- **Text-to-video on Standard or Fast preview** stays on the Gemini API path. No new credentials needed if you already had the plugin working in v3.4.x.
-- **Everything else** (Lite, GA IDs, image-to-video, Scene Extension v2) auto-routes through Vertex AI. Requires Vertex credentials in `~/.creators-studio/config.json` (see "Auth setup" below).
+**Every VEO call goes through Replicate** and needs only the Replicate token.
+Google shut down VEO on its own API on 2026-10-22, and the plugin dropped
+Vertex AI in v4.2.1. The old Google and Vertex model IDs are accepted and sent
+to the same model on Replicate, with a warning.
 - **`--quality-tier draft`** in `video_sequence.py` maps to Lite via the Vertex backend - **8× cheaper than Standard**.
 
 ### Auth setup (3 minutes, one-time)
@@ -140,23 +135,23 @@ The Gemini API VEO surface used to support image-to-video and `--video-input` in
 ## Tier Comparison (VEO 3.1)
 
 VEO 3.1 ships in three tiers plus a legacy VEO 3.0 option. Both the
-preview IDs and the official GA (`-001`) IDs resolve correctly in the
-plugin; use GA IDs for new work.
+preview IDs and the GA (`-001`) IDs go to Replicate. Use the `google/veo-3.1*`
+slugs for new work.
 
 | Property | Standard | Fast | Lite |
 |---|---|---|---|
 | **Plugin callable** | ✅ Both backends | ✅ Both backends | ✅ Vertex only (auto-routed since v3.6.0) |
 | **GA ID** (Vertex) | `veo-3.1-generate-001` | `veo-3.1-fast-generate-001` | `veo-3.1-lite-generate-001` |
-| **Preview ID** (Gemini API) | `veo-3.1-generate-preview` | `veo-3.1-fast-generate-preview` | (no preview ID) |
+| **Preview ID** (shut down 2026-10-22) | `veo-3.1-generate-preview` | `veo-3.1-fast-generate-preview` | (no preview ID) |
 | **Status** | GA + preview | GA + preview | GA |
 | **Duration** | 4, 6, 8 s | 4, 6, 8 s | 4, 6, 8 s |
-| **Resolution** | 720p / 1080p / **4K** | 720p / 1080p / 4K | 720p / 1080p |
+| **Resolution** | 720p / 1080p | 720p / 1080p | 720p / 1080p (8 s only) |
 | **Aspect ratios** | 16:9, 9:16 | 16:9, 9:16 | 16:9, 9:16 |
 | **Audio** | 48 kHz stereo, AAC 192 kbps | 48 kHz stereo (lower bitrate) | 48 kHz stereo (lower bitrate) |
 | **Price / sec** | **$0.40** | **$0.15** | **$0.05** |
 | **Price / 8 s** | $3.20 | $1.20 | $0.40 |
 | **Typical latency** | 30-90 s | 15-45 s | 25-40 s |
-| **Best for** | Hero shots, brand film, 4K | Social, quick turns | Drafts, iteration, draft-then-final |
+| **Best for** | Hero shots, brand film | Social, quick turns | Drafts, iteration, draft-then-final |
 
 **Doc corrections from v3.5.0 → v3.6.0** (real-API testing surfaced these):
 
@@ -169,7 +164,7 @@ plugin; use GA IDs for new work.
 | Property | Value |
 |---|---|
 | **Model ID** | `veo-3.0-generate-001` |
-| **Status** | GA, still available |
+| **Status** | No longer available in the plugin |
 | **Duration** | 4, 6, 8 s |
 | **Resolution** | 720p, 1080p (no 4K) |
 | **Aspect ratios** | 16:9, 9:16 |
@@ -181,9 +176,13 @@ plugin; use GA IDs for new work.
 VEO's 4K output (3840×2160) is produced by AI-powered upscaling from a
 1080p base generation, not native 4K rendering. The upscale step is
 included in the base price, which is why 4K costs the same as 1080p for
-the Standard tier. This is also why 4K is only offered on Standard: the
-upscale quality is tuned for the flagship tier and not ported down to
-Lite/Fast.
+the Standard tier.
+
+**No 4K route is left (checked 2027-01-01).** Google shut down VEO on its own
+API on 2026-10-22, preview IDs included ([Google's Veo guide](https://ai.google.dev/gemini-api/docs/veo)).
+Replicate's VEO models take 720p or 1080p only ([schema](https://replicate.com/google/veo-3.1/api/schema)).
+`video_generate.py` refuses 4K and sends the old Google IDs to Replicate. On
+Lite, 1080p is 8 seconds only, so a shorter clip is made at 720p and says so.
 
 ## Pricing Table
 
@@ -208,7 +207,6 @@ Extension v2 hops (`video_extend.py --method video`) - Vertex AI's
 | Single clip (8 s, Lite 720p) | **$0.40** |
 | Single clip (8 s, Fast 1080p) | $1.20 |
 | Single clip (8 s, Standard 1080p) | $3.20 |
-| Single clip (8 s, Standard 4K) | $3.20 (same as 1080p) |
 | Storyboard frame pair (2× 2K) | $0.101 |
 | 30 s sequence, 4 clips @ Lite draft | **$1.60** |
 | 30 s sequence, 4 clips @ Fast | $4.80 |
@@ -222,7 +220,7 @@ Lite as a $1.60 review pass before committing to the final render.
 
 | Feature | Standard | Fast | Lite | Legacy 3.0 |
 |---|---|---|---|---|
-| 4K output | ✅ (AI upscale) | ✅ (AI upscale) | ❌ | ❌ |
+| 4K output (ended 2026-10-22) | ❌ | ❌ | ❌ | ❌ |
 | Text-to-video | ✅ both backends | ✅ both backends | ✅ Vertex | ✅ Vertex |
 | Image-to-video (`--first-frame`) | ✅ Vertex | ✅ Vertex | ✅ Vertex | ✅ Vertex |
 | First+last frame interpolation | ✅ Vertex (v3.6.1+) | ✅ Vertex (v3.6.1+) | ✅ Vertex (v3.6.1+) | ❌ (not supported by model) |

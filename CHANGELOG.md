@@ -7,6 +7,32 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [4.13.0] - 2027-01-01
+
+Fixes for the gaps found while using `/create-video` on a real job, plus settings that were accepted and never sent.
+
+### Added
+
+- `video_generate.py --no-audio` makes a clip without audio, on Kling, VEO Standard, VEO Fast and PixVerse. It costs less, and the cost log records it.
+- `video_generate.py --output-name` sets the file name. It stops before generating if that file exists, and never overwrites one.
+- `video_generate.py --multi-prompt` sends up to 6 shots in one Kling clip. The docs described this and nothing could send it.
+- SKILL.md answers "Need 4K?", gives the durations that suit both Kling and VEO, and shows how to call the script from your own shell script.
+
+### Changed
+
+- **4K is refused for every video model.** Google shut down VEO on its own API on 2026-10-22, and Replicate's VEO models stop at 1080p. The docs now say to make the clip at 1080p and upscale it.
+- Google's old VEO preview IDs now go to the same model on Replicate, with a warning, as the Vertex IDs already did. `veo-3.0-generate-001` is gone, because nothing serves it.
+- VEO Lite makes 1080p at 8 seconds only. A shorter clip is made at 720p, and the message, the result and the cost log all say 720p. When a sequence has a shorter Lite shot, every 1080p shot in it is made at 720p, so the clips match. The review sheet shows the same size.
+
+### Fixed
+
+- **VEO on Replicate ignored `--resolution`.** It was never sent, so every clip came back at the model's default.
+- **VEO on Replicate ignored `--first-frame` and `--last-frame`.** They were sent under Kling's names for them. They now go under VEO's own names, `image` and `last_frame`. A last frame alone is refused.
+- `--provider veo --tier lite` ran VEO Fast. It now runs the tier you ask for.
+- `--seed` on Kling is ignored by the model, and the script now says so.
+- The README, SKILL.md and VEO guide no longer ask for Google Cloud or Vertex AI setup. VEO has run on the Replicate token since v4.2.1.
+- The help text and script notes name one config file, `~/.creators-studio/config.json`, and name ElevenLabs as the default music source.
+
 ## [4.12.1] - 2026-12-09
 
 ### Changed
@@ -242,6 +268,7 @@ If the migration produces an unexpected result, users can:
 - **Wire PixVerse into `video_sequence.py`** as a quality-tier alternative - needs a different shape than Kling's `multi_prompt` JSON array (PixVerse uses a single structured prompt + boolean toggle).
 
 [Unreleased]: https://github.com/juliandickie/creators-studio/compare/v4.12.1...HEAD
+[4.13.0]: https://github.com/juliandickie/creators-studio/releases/tag/v4.13.0
 [4.12.1]: https://github.com/juliandickie/creators-studio/releases/tag/v4.12.1
 [4.12.0]: https://github.com/juliandickie/creators-studio/releases/tag/v4.12.0
 [4.11.1]: https://github.com/juliandickie/creators-studio/releases/tag/v4.11.1

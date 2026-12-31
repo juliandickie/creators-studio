@@ -2,7 +2,7 @@
 
 ## Context
 
-Creators Studio v4.12.0 (formerly Nano Banana Studio) is a comprehensive Creative Director plugin for AI image and video generation. This roadmap captures planned features, organized by implementation priority.
+Creators Studio v4.13.0 (formerly Nano Banana Studio) is a comprehensive Creative Director plugin for AI image and video generation. This roadmap captures planned features, organized by implementation priority.
 
 **Architecture:** Two interlinked skills sharing brand presets and asset registry:
 1. **Image Skill** (`/banana`) - 24 commands: generation, editing, social media, slides, brand guides, assets, analytics, content pipeline

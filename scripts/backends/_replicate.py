@@ -1414,6 +1414,18 @@ class ReplicateBackend(ProviderBackend):
         if model_slug.startswith("kwaivgi/kling-") and "resolution" in canonical_params:
             input_body["mode"] = _resolution_to_kling_mode(canonical_params["resolution"])
 
+        # VEO-specific: its own names for the frames, plus two settings that are not in
+        # the param maps (Replicate's schema for google/veo-3.1*, checked 2027-01-01).
+        if model_slug.startswith("google/veo-"):
+            for ours, theirs in (("start_image", "image"), ("end_image", "last_frame")):
+                if ours in input_body:
+                    input_body[theirs] = input_body.pop(ours)
+            if "resolution" in canonical_params:
+                input_body["resolution"] = canonical_params["resolution"]
+            # Lite has no audio switch, and the others default to on.
+            if canonical_params.get("audio_enabled") is False:
+                input_body["generate_audio"] = False
+
         # PixVerse-specific: field-name renames + canonical-keys-not-in-param-map.
         # The text-to-video / image-to-video param maps assume Kling/VEO field
         # names. PixVerse uses different names for the same concepts, so we

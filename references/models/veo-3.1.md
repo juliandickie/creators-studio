@@ -10,14 +10,14 @@
 |---|---|---|---|---|
 | Lite | `veo-3.1-lite` | `google/veo-3.1-lite` | $0.64 | Cheapest; audio always on |
 | Fast | `veo-3.1-fast` | `google/veo-3.1-fast` | $1.20 | Audio toggle; up to 3 reference images |
-| Standard | `veo-3.1` | `google/veo-3.1` | $3.20 | 4K output; video extension; highest fidelity |
+| Standard | `veo-3.1` | `google/veo-3.1` | $3.20 | Video extension; highest fidelity |
 
 ## Canonical constraints (enforced pre-HTTP)
 
 All three tiers:
 - `duration_s` ∈ {4, 6, 8} - enum, not range
 - `aspect_ratio` ∈ {`16:9`, `9:16`} - no 1:1 support
-- `resolution` ∈ {`720p`, `1080p`} for Lite/Fast; Standard adds `4K`
+- `resolution` ∈ {`720p`, `1080p`} for all three. There is no 4K
 
 **Lite-specific conditional:** `resolution=1080p` requires `duration_s=8`. NOT machine-enforced by `_canonical.py` in v4.2.1 - Replicate's server-side rejection is the safety net. Documented in the registry entry's `canonical_constraints.conditional` field.
 
@@ -42,7 +42,7 @@ All three tiers:
 
 **Fast:** text-to-video, image-to-video, 4/6/8 second durations, audio toggle, 720p or 1080p, up to 3 reference images for character/style consistency, frame-to-frame generation (start + end frames).
 
-**Standard:** everything Fast does, plus 4K output and video extension (build longer narratives by chaining clips where the next one continues from the previous).
+**Standard:** everything Fast does, plus video extension (build longer narratives by chaining clips where the next one continues from the previous).
 
 ## Cost comparison (8s @ 1080p with audio)
 
