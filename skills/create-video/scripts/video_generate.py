@@ -73,16 +73,15 @@ VALID_MODELS = {
     "google/veo-3.1-fast",            # VEO 3.1 Fast (Replicate)
     "google/veo-3.1-lite",            # VEO 3.1 Lite (Replicate)
     "pixverse/pixverse-v6",           # PixVerse V6 (multi-shot toggle, native text-in-video, 4-tier res)
-    # Legacy Gemini-API preview IDs - still callable on the direct Gemini API.
-    "veo-3.1-generate-preview",       # Standard (preview API)
-    "veo-3.1-fast-generate-preview",  # Fast (preview API)
+    # Google shut these down on 2026-10-22. Auto-translated like the Vertex IDs below.
+    "veo-3.1-generate-preview",       # Auto-translated → google/veo-3.1
+    "veo-3.1-fast-generate-preview",  # Auto-translated → google/veo-3.1-fast
     # Legacy Vertex GA IDs - auto-translated to Replicate slugs on entry.
     # Retained here so `--model veo-3.1-fast-generate-001` passes the
     # VALID_MODELS gate during the deprecation window.
     "veo-3.1-generate-001",           # Auto-translated → google/veo-3.1
     "veo-3.1-fast-generate-001",      # Auto-translated → google/veo-3.1-fast
     "veo-3.1-lite-generate-001",      # Auto-translated → google/veo-3.1-lite
-    "veo-3.0-generate-001",           # Legacy predecessor (no Replicate equivalent)
 }
 
 # Replicate model slugs (owner/name format). The _select_backend() router
@@ -103,6 +102,8 @@ _VERTEX_TO_REPLICATE_SLUG: dict[str, str] = {
     "veo-3.1-generate-001":         "google/veo-3.1",
     "veo-3.1-fast-generate-001":    "google/veo-3.1-fast",
     "veo-3.1-lite-generate-001":    "google/veo-3.1-lite",
+    "veo-3.1-generate-preview":      "google/veo-3.1",
+    "veo-3.1-fast-generate-preview": "google/veo-3.1-fast",
     # Users sometimes drop the -001 suffix in casual usage:
     "veo-3.1-generate":             "google/veo-3.1",
     "veo-3.1-fast-generate":        "google/veo-3.1-fast",
@@ -176,18 +177,6 @@ VALID_RATIOS_BY_MODEL = {
 # PixVerse V6 maxes at 1080p per the model card pricing block.
 # v4.2.1: adds the Replicate VEO slugs (google/veo-3.1-lite) alongside the
 # legacy Vertex -001 IDs so the 4K gate works for both forms.
-# Replicate's schema for its VEO models lists 720p and 1080p only (checked 2027-01-01).
-# 4K is on Google's own API, through the preview IDs.
-MODELS_WITHOUT_4K = {
-    "veo-3.1-lite-generate-001",
-    "veo-3.0-generate-001",
-    "kwaivgi/kling-v3-video",
-    "google/veo-3.1",
-    "google/veo-3.1-fast",
-    "google/veo-3.1-lite",
-    "pixverse/pixverse-v6",
-}
-
 # 2026-04-27: VALID_RESOLUTIONS expanded to include 360p + 540p for PixVerse
 # V6's 4-tier pricing model. Other models reject these via their own
 # validation paths (Kling/VEO have their own resolution allowlists in their
@@ -423,8 +412,8 @@ def _submit_gemini_api(prompt, model, duration, ratio, resolution, api_key,
         },
     }
 
-    # Always sent, because Google's default is 720p and this script's is 1080p.
-    body["parameters"]["resolution"] = "4k" if resolution == "4K" else resolution
+    if resolution != DEFAULT_RESOLUTION:
+        body["parameters"]["resolution"] = resolution
 
     if negative_prompt:
         body["parameters"]["negativePrompt"] = negative_prompt
@@ -503,9 +492,11 @@ def _submit_replicate(prompt, model, duration, ratio, resolution,
             "--provider veo and acknowledge the spike 5 findings."
         )
 
-    # Translate resolution → mode. Kling maxes at 1080p (pro). 4K was
-    # already blocked upstream by MODELS_WITHOUT_4K, but double-check
-    # defensively at the backend boundary.
+    if seed is not None:
+        _progress({"warning": "seed_ignored", "reason": "Kling v3 Std takes no seed"})
+
+    # Translate resolution → mode. Kling maxes at 1080p (pro). 4K is
+    # refused in main(), but double-check defensively at the backend boundary.
     if resolution == "720p":
         mode = "standard"
     elif resolution == "1080p":
@@ -806,8 +797,13 @@ def _poll_operation(*, backend, operation_name, api_key, replicate_creds,
     return _poll_gemini_api(operation_name, api_key, interval, max_wait)
 
 
-def _timestamp_name():
-    return f"video_{datetime.now().strftime('%Y%m%d_%H%M%S_%f')}"
+def _output_path(out, output_name):
+    """Where to save the clip. Never an existing file, because a clip costs money to remake."""
+    stamp = datetime.now().strftime("%Y%m%d_%H%M%S_%f")
+    path = (out / f"{output_name or f'video_{stamp}'}.mp4").resolve()
+    if path.exists():  # it appeared while the clip was being made
+        path = path.with_name(f"{path.stem}_{stamp}.mp4")
+    return path
 
 
 def _save_video_gemini_api(response, output_dir, api_key=None, output_name=None):
@@ -843,7 +839,7 @@ def _save_video_gemini_api(response, output_dir, api_key=None, output_name=None)
 
     out = Path(output_dir)
     out.mkdir(parents=True, exist_ok=True)
-    output_path = (out / f"{output_name or _timestamp_name()}.mp4").resolve()
+    output_path = _output_path(out, output_name)
 
     if b64:
         _progress({"status": "saving", "source": "base64"})
@@ -880,7 +876,7 @@ def _save_video_replicate(output_url, output_dir, output_name=None):
     """
     out = Path(output_dir)
     out.mkdir(parents=True, exist_ok=True)
-    output_path = (out / f"{output_name or _timestamp_name()}.mp4").resolve()
+    output_path = _output_path(out, output_name)
 
     _progress({
         "status": "downloading",
@@ -942,11 +938,10 @@ def _normalize_provider(provider, model_slug):
             DeprecationWarning,
             stacklevel=2,
         )
-        # If user passed --provider veo without --model, default to Fast tier
-        # (mid-tier balance per spike 5 findings). If they passed the Kling
-        # default, override it - the intent of --provider veo is clearly VEO.
-        if not model_slug or model_slug == "kwaivgi/kling-v3-video":
-            model_slug = "google/veo-3.1-fast"
+        # The Kling default is overridden, because --provider veo clearly means VEO.
+        # None lets main() pick the model from --tier (Fast when no tier is given).
+        if model_slug == "kwaivgi/kling-v3-video":
+            model_slug = None
         return "replicate", model_slug
     return provider, model_slug
 
@@ -964,8 +959,7 @@ def main():
                              f"Kling v3 Std: 16:9, 9:16, or 1:1. "
                              f"(default: {DEFAULT_RATIO})")
     parser.add_argument("--resolution", default=DEFAULT_RESOLUTION,
-                        help=f"Resolution: 720p, 1080p, 4K. "
-                             f"VEO Lite/Legacy and Kling v3 Std do not support 4K. "
+                        help=f"Resolution: 720p or 1080p, plus 360p and 540p on PixVerse. "
                              f"Kling translates 720p→standard, 1080p→pro mode. "
                              f"(default: {DEFAULT_RESOLUTION})")
     parser.add_argument("--model", default=None,
@@ -1020,7 +1014,7 @@ def main():
                              "generating if that file exists (default: video_<timestamp>)")
     parser.add_argument("--no-audio", action="store_true",
                         help="Make the clip without audio, for a video that gets its own music "
-                             "or voice. Costs less on Kling, VEO Standard and VEO Fast")
+                             "or voice. It costs less. VEO Lite has no such switch")
     parser.add_argument("--multi-prompt", default=None,
                         help='Kling only. Up to 6 shots in one clip, as a JSON array: '
                              '[{"prompt": "...", "duration": 3}, ...]. The shot durations '
@@ -1090,7 +1084,7 @@ def main():
         import warnings
         new_slug = _translate_vertex_model_id(args.model)
         warnings.warn(
-            f"Model ID {args.model!r} is a legacy Vertex identifier. "
+            f"Model ID {args.model!r} is a Google identifier that no longer works directly. "
             f"Translated to Replicate slug {new_slug!r}. "
             f"Update scripts to use the Replicate slug directly; Vertex "
             f"translation will be removed in v4.3.0.",
@@ -1156,35 +1150,31 @@ def main():
     # Resolution validation (4K not available on Lite / Legacy / Kling)
     if args.resolution not in VALID_RESOLUTIONS:
         _error_exit(f"Invalid resolution '{args.resolution}'. Valid: {sorted(VALID_RESOLUTIONS)}")
-    if args.resolution == "4K" and args.model in MODELS_WITHOUT_4K:
-        _error_exit(
-            f"{args.model} does not support 4K. "
-            f"Use --resolution 1080p and upscale it, or use --model "
-            f"veo-3.1-generate-preview or veo-3.1-fast-generate-preview "
-            f"(Google's own API) at 8 seconds."
-        )
-    # Google serves 1080p and 4K at 8 seconds only on these, and Lite is the same.
-    if args.duration != 8 and (backend == BACKEND_GEMINI_API or args.model == "google/veo-3.1-lite"):
-        if args.resolution == "4K":
-            _error_exit(f"{args.model} makes 4K at 8 seconds only. Use --duration 8.")
-        if args.resolution == "1080p":
-            _progress({
-                "status": "resolution_downgraded",
-                "reason": f"{args.model} makes 1080p at 8 seconds only",
-                "from": "1080p",
-                "to": "720p",
-            })
-            args.resolution = "720p"
-
-    if args.no_audio and (backend == BACKEND_GEMINI_API or args.model == "google/veo-3.1-lite"):
+    if args.resolution == "4K":
+        _error_exit("No video model here makes 4K. Use --resolution 1080p, then upscale the "
+                    "clip. VEO on Replicate and Kling both stop at 1080p, and Google shut down "
+                    "VEO on its own API on 2026-10-22.")
+    if args.resolution in ("360p", "540p") and not args.model.startswith("pixverse/"):
+        _error_exit(f"{args.resolution} is for PixVerse only. {args.model} makes 720p or 1080p.")
+    if args.model == "google/veo-3.1-lite" and args.duration != 8 and args.resolution == "1080p":
+        _progress({
+            "status": "resolution_downgraded",
+            "reason": "VEO Lite makes 1080p at 8 seconds only",
+            "from": "1080p",
+            "to": "720p",
+        })
+        args.resolution = "720p"
+    if args.last_frame and not args.first_frame:
+        _error_exit("--last-frame needs --first-frame. No model here takes a last frame alone.")
+    if args.no_audio and args.model == "google/veo-3.1-lite":
         _error_exit(f"{args.model} always makes audio. Drop --no-audio, or use Kling, "
                     f"google/veo-3.1, google/veo-3.1-fast or pixverse/pixverse-v6.")
     if args.multi_prompt and not args.model.startswith("kwaivgi/kling-"):
         _error_exit(f"--multi-prompt is a Kling feature. {args.model} does not have it.")
     if args.output_name is not None:
         name = args.output_name.removesuffix(".mp4")
-        if not name.strip(". ") or Path(name).name != name or "\\" in name:
-            _error_exit(f"--output-name must be a plain file name, got {args.output_name!r}.")
+        if not name.strip(". ") or Path(name).name != name or "\\" in name or len(name.encode()) > 200:
+            _error_exit(f"--output-name must be a plain file name of up to 200 characters, got {args.output_name!r}.")
         if (Path(args.output) / f"{name}.mp4").exists():
             _error_exit(f"{Path(args.output) / name}.mp4 already exists. Choose another --output-name.")
         args.output_name = name

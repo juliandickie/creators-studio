@@ -197,6 +197,22 @@ def _veo_cost(model, duration_seconds):
     return round(rate * duration_seconds, 4)
 
 
+def _sequence_resolution(plan, override=None):
+    """The resolution for every shot that does not set its own.
+
+    VEO Lite makes 1080p at 8 seconds only. One shorter shot takes the whole sequence to
+    720p, because clips of different sizes do not stitch.
+    """
+    resolution = plan.get("resolution") or DEFAULT_SEQUENCE_RESOLUTION
+    if resolution == "1080p" and any(
+            "veo-3.1-lite" in _resolve_shot_model(s, plan, override=override)
+            and s.get("duration", DEFAULT_SHOT_DURATION) != 8 for s in plan["shots"]):
+        _progress({"status": "resolution_downgraded", "from": "1080p", "to": "720p",
+                   "reason": "VEO Lite makes 1080p at 8 seconds only, and a shot is shorter"})
+        return "720p"
+    return resolution
+
+
 def _resolve_shot_model(shot, plan, override=None):
     """3-level cascade: CLI override → shot["model"] → plan["model"] → default."""
     return (
@@ -1211,7 +1227,7 @@ def cmd_generate(args):
         _error_exit(f"Video generation script not found: {video_script}")
 
     override = QUALITY_TIER_MODELS.get(getattr(args, "quality_tier", None))
-    sequence_resolution = plan.get("resolution") or DEFAULT_SEQUENCE_RESOLUTION
+    sequence_resolution = _sequence_resolution(plan, override)
 
     results = []
     total_cost = 0.0
@@ -1283,7 +1299,7 @@ def cmd_generate(args):
             "clip": clip_dst,
             "duration": duration,
             "model": model,
-            "resolution": resolution,
+            "resolution": result.get("resolution", resolution),
             "cost": round(per_shot_cost, 4),
         })
 

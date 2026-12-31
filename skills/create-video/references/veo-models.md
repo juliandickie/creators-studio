@@ -147,16 +147,16 @@ plugin; use GA IDs for new work.
 |---|---|---|---|
 | **Plugin callable** | ✅ Both backends | ✅ Both backends | ✅ Vertex only (auto-routed since v3.6.0) |
 | **GA ID** (Vertex) | `veo-3.1-generate-001` | `veo-3.1-fast-generate-001` | `veo-3.1-lite-generate-001` |
-| **Preview ID** (Gemini API) | `veo-3.1-generate-preview` | `veo-3.1-fast-generate-preview` | (no preview ID) |
+| **Preview ID** (shut down 2026-10-22) | `veo-3.1-generate-preview` | `veo-3.1-fast-generate-preview` | (no preview ID) |
 | **Status** | GA + preview | GA + preview | GA |
 | **Duration** | 4, 6, 8 s | 4, 6, 8 s | 4, 6, 8 s |
-| **Resolution** | 720p / 1080p / **4K** | 720p / 1080p / 4K | 720p / 1080p |
+| **Resolution** | 720p / 1080p | 720p / 1080p | 720p / 1080p (8 s only) |
 | **Aspect ratios** | 16:9, 9:16 | 16:9, 9:16 | 16:9, 9:16 |
 | **Audio** | 48 kHz stereo, AAC 192 kbps | 48 kHz stereo (lower bitrate) | 48 kHz stereo (lower bitrate) |
 | **Price / sec** | **$0.40** | **$0.15** | **$0.05** |
 | **Price / 8 s** | $3.20 | $1.20 | $0.40 |
 | **Typical latency** | 30-90 s | 15-45 s | 25-40 s |
-| **Best for** | Hero shots, brand film, 4K | Social, quick turns | Drafts, iteration, draft-then-final |
+| **Best for** | Hero shots, brand film | Social, quick turns | Drafts, iteration, draft-then-final |
 
 **Doc corrections from v3.5.0 → v3.6.0** (real-API testing surfaced these):
 
@@ -183,13 +183,11 @@ VEO's 4K output (3840×2160) is produced by AI-powered upscaling from a
 included in the base price, which is why 4K costs the same as 1080p for
 the Standard tier.
 
-**Where 4K works (checked 2027-01-01).** Google's own API makes 4K on
-`veo-3.1-generate-preview` and `veo-3.1-fast-generate-preview`, at 8 seconds
-only. Replicate's VEO models take 720p or 1080p only, so `video_generate.py`
-refuses 4K for every `google/veo-3.1*` slug. 1080p is also 8 seconds only on
-Google's API and on Lite. The script makes a shorter clip at 720p and says so.
-Sources: [Google's Veo guide](https://ai.google.dev/gemini-api/docs/veo) and
-Replicate's schema for [google/veo-3.1](https://replicate.com/google/veo-3.1/api/schema).
+**No 4K route is left (checked 2027-01-01).** Google shut down VEO on its own
+API on 2026-10-22, preview IDs included ([Google's Veo guide](https://ai.google.dev/gemini-api/docs/veo)).
+Replicate's VEO models take 720p or 1080p only ([schema](https://replicate.com/google/veo-3.1/api/schema)).
+`video_generate.py` refuses 4K and sends the old Google IDs to Replicate. On
+Lite, 1080p is 8 seconds only, so a shorter clip is made at 720p and says so.
 
 ## Pricing Table
 
@@ -228,7 +226,7 @@ Lite as a $1.60 review pass before committing to the final render.
 
 | Feature | Standard | Fast | Lite | Legacy 3.0 |
 |---|---|---|---|---|
-| 4K output (Google's API only) | ✅ (AI upscale) | ✅ (AI upscale) | ❌ | ❌ |
+| 4K output (ended 2026-10-22) | ❌ | ❌ | ❌ | ❌ |
 | Text-to-video | ✅ both backends | ✅ both backends | ✅ Vertex | ✅ Vertex |
 | Image-to-video (`--first-frame`) | ✅ Vertex | ✅ Vertex | ✅ Vertex | ✅ Vertex |
 | First+last frame interpolation | ✅ Vertex (v3.6.1+) | ✅ Vertex (v3.6.1+) | ✅ Vertex (v3.6.1+) | ❌ (not supported by model) |

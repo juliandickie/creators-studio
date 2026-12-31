@@ -132,7 +132,7 @@
             "currency": "USD"
           },
           "availability": "GA",
-          "notes": "Highest-fidelity VEO. Only tier with video extension. No 4K on Replicate, only on Google's own API. Most expensive in the roster at $0.40/s with audio - use Kling v3 or VEO Lite for cost-sensitive workflows."
+          "notes": "Highest-fidelity VEO. Only tier with video extension. No 4K. Most expensive in the roster at $0.40/s with audio - use Kling v3 or VEO Lite for cost-sensitive workflows."
         }
       }
     },

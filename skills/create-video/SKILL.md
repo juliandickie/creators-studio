@@ -85,7 +85,7 @@ Use the **5-Part Video Framework**: Camera → Subject → Action → Setting �
 |-----------|-----------------------|------------------|----------------|
 | Duration | any integer 3-15s | {4, 6, 8} | 8s |
 | Aspect ratio | 16:9, 9:16, **1:1** | 16:9, 9:16 | 16:9 |
-| Resolution | 720p (standard) or 1080p (pro) | 720p, 1080p (8s only on Lite and Google's API), 4K (Google's API only) | 1080p |
+| Resolution | 720p (standard) or 1080p (pro) | 720p, 1080p (8s only on Lite) | 1080p |
 
 ### Step 7: Call the video generation script
 
@@ -204,21 +204,15 @@ python3 ${CLAUDE_SKILL_DIR}/scripts/video_extend.py --input clip.mp4 --target-du
 | Instagram square | `kwaivgi/kling-v3-video` | 8s | Replicate | Kling is the ONLY plugin-registered model with 1:1 support |
 | Speed-critical iteration | `veo-3.1-lite-generate-001` | 4-8s | Vertex | ~2 min wall time vs Kling's 3-6 min - trade quality for speed |
 | VEO output comparison | `veo-3.1-lite-generate-001` | 4-8s | Vertex | Explicit VEO opt-in. **Warn user about spike 5 findings.** |
-| 4K output | `veo-3.1-generate-preview` / `veo-3.1-fast-generate-preview` | 4-8s | Gemini API | Kling maxes at 1080p pro |
 | Reference-image guided | VEO any tier | 4-8s | Vertex | Kling does not support `referenceImages` |
 | Scene Extension v2 | Not recommended | - | - | **Deprecated in v3.8.0**. Use Kling shot list instead. |
-| Legacy 3.0 reproduction | `veo-3.0-generate-001` | 8s | Vertex (auto) | Match existing VEO 3.0 style (opt-in) |
 
-**Need 4K?** Kling stops at 1080p, and so does VEO on Replicate. There are two ways:
-
-1. Make the clip with Kling at 1080p, then upscale it. VEO's 4K is itself an AI upscale of a 1080p clip, so this can look as good or better.
-2. Use Google's own API: `--model veo-3.1-fast-generate-preview --resolution 4K --duration 8`, in 16:9 or 9:16. It needs the Google AI key.
+**Need 4K?** No video model here makes it. Make the clip at 1080p and upscale it in a tool such as Topaz Video. VEO's old 4K was itself an AI upscale of a 1080p clip, and it went when Google shut down VEO on its own API on 2026-10-22.
 
 **One plan for both Kling and VEO?** Give every shot 4, 6 or 8 seconds. Kling takes any whole number from 3 to 15, and VEO refuses everything else.
 
 Default model: `kwaivgi/kling-v3-video` (Kling v3 Std). Default backend: `auto`
-(routes Replicate slugs to Kling, Vertex-only VEO features to Vertex, text-
-only VEO preview IDs to Gemini API). **VEO is opt-in backup only** as of
+(routes Replicate slugs to Kling, and every VEO model ID to VEO on Replicate). **VEO is opt-in backup only** as of
 v3.8.0 - always prefer Kling unless the user specifically requests VEO.
 
 **Replicate setup** (1 minute, one-time): add `replicate_api_token` to
@@ -248,7 +242,7 @@ See `references/video-audio.md` for VEO-native audio prompting and the 12 empiri
 
 **When to use:** the user is producing a multi-clip stitched sequence and (a) wants narration over visible characters, OR (b) wants a continuous music bed without seams at clip boundaries, OR (c) wants a custom-designed branded narrator voice instead of VEO's emergent voice, OR (d) wants higher-fidelity music than VEO's emergent bed (Lyria 2 is 48kHz/192kbps stereo).
 
-**What it does:** strips the VEO video's audio entirely and replaces it with continuous ElevenLabs TTS narration + background music (**Google Lyria 2 by default** as of v3.7.2, ElevenLabs Music as the alternative) + FFmpeg ducked mix. The TTS and music API calls run in parallel for ~12s total latency.
+**What it does:** strips the VEO video's audio entirely and replaces it with continuous ElevenLabs TTS narration + background music (**ElevenLabs Music by default** as of v3.8.3, Google Lyria as the alternative) + FFmpeg ducked mix. The TTS and music API calls run in parallel for ~12s total latency.
 
 **Music source choice (v3.8.3):** ElevenLabs Music is the default after a 12-genre blind A/B bake-off produced a decisive ElevenLabs 12-0 sweep over Lyria (session 19, 2026-04-16). Use `--music-source lyria` when you need `--negative-prompt` exclusion or lack an ElevenLabs subscription. See `references/audio-pipeline.md` for the full decision matrix and bake-off results.
 
