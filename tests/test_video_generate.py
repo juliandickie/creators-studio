@@ -88,8 +88,9 @@ class VideoGenerateTests(unittest.TestCase):
             self.assertEqual(self.sent[0]["input"]["resolution"], "720p", model)
 
     def test_4k_refused_before_any_call(self):
-        for model in ("google/veo-3.1", "google/veo-3.1-fast", "kwaivgi/kling-v3-video", "pixverse/pixverse-v6"):
-            code, _, err = self.run_main("--model", model, "--resolution", "4K")
+        for model, size in (("google/veo-3.1", "4K"), ("google/veo-3.1-fast", "4k"),
+                            ("kwaivgi/kling-v3-video", "4K"), ("pixverse/pixverse-v6", "4K")):
+            code, _, err = self.run_main("--model", model, "--resolution", size)
             self.assertNotEqual(code, 0)
             self.assertIn("upscale", err)
         self.assertEqual(self.sent, [])
@@ -220,13 +221,21 @@ class VideoGenerateTests(unittest.TestCase):
         self.assertEqual(self.sent, [])
 
     def test_a_sequence_keeps_every_clip_the_same_size(self):
-        def plan(*durations):
-            return {"shots": [{"number": i, "duration": d} for i, d in enumerate(durations)]}
         lite = "veo-3.1-lite-generate-001"
-        with contextlib.redirect_stderr(io.StringIO()):
-            self.assertEqual(vs._sequence_resolution(plan(8, 4), lite), "720p")
-            self.assertEqual(vs._sequence_resolution(plan(8, 8), lite), "1080p")
-            self.assertEqual(vs._sequence_resolution(plan(8, 5)), "1080p", "Kling makes 1080p at any length")
+
+        def sizes(override, *shots):
+            plan = {"shots": [{"duration": d, **({"resolution": r} if r else {})} for d, r in shots]}
+            return [vs._shot_resolution(s, plan, override) for s in plan["shots"]]
+
+        self.assertEqual(sizes(lite, (8, None), (4, None)), ["720p", "720p"])
+        self.assertEqual(sizes(lite, (8, "1080p"), (4, None)), ["720p", "720p"], "a shot's own 1080p too")
+        self.assertEqual(sizes(lite, (8, None), (8, None)), ["1080p", "1080p"])
+        self.assertEqual(sizes(None, (8, None), (5, None)), ["1080p", "1080p"], "Kling makes 1080p at any length")
+
+    def test_two_runs_that_finish_together_keep_both_clips(self):
+        first, second = (vg._create_output(self.dir, "S1") for _ in range(2))
+        with first, second:
+            self.assertNotEqual(first.name, second.name)
 
 
 if __name__ == "__main__":

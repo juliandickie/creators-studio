@@ -20,7 +20,7 @@ Fixes for the gaps found while using `/create-video` on a real job, plus setting
 
 - **4K is refused for every video model.** Google shut down VEO on its own API on 2026-10-22, and Replicate's VEO models stop at 1080p. The docs now say to make the clip at 1080p and upscale it.
 - Google's old VEO preview IDs now go to the same model on Replicate, with a warning, as the Vertex IDs already did. `veo-3.0-generate-001` is gone, because nothing serves it.
-- VEO Lite makes 1080p at 8 seconds only. A shorter clip is made at 720p, and the message, the result and the cost log all say 720p. A sequence with a shorter Lite shot is made at 720p throughout, so the clips match.
+- VEO Lite makes 1080p at 8 seconds only. A shorter clip is made at 720p, and the message, the result and the cost log all say 720p. When a sequence has a shorter Lite shot, every 1080p shot in it is made at 720p, so the clips match. The review sheet shows the same size.
 
 ### Fixed
 
@@ -28,6 +28,7 @@ Fixes for the gaps found while using `/create-video` on a real job, plus setting
 - **VEO on Replicate ignored `--first-frame` and `--last-frame`.** They were sent under Kling's names for them. They now go under VEO's own names, `image` and `last_frame`. A last frame alone is refused.
 - `--provider veo --tier lite` ran VEO Fast. It now runs the tier you ask for.
 - `--seed` on Kling is ignored by the model, and the script now says so.
+- The README, SKILL.md and VEO guide no longer ask for Google Cloud or Vertex AI setup. VEO has run on the Replicate token since v4.2.1.
 - The help text and script notes name one config file, `~/.creators-studio/config.json`, and name ElevenLabs as the default music source.
 
 ## [4.12.1] - 2026-12-09

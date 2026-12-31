@@ -163,7 +163,7 @@ Claude walks you through the key setup conversationally. Your key is saved to `~
 
 > **Image cost:** about $0.05 per 2K image on Nano Banana 3. The current Gemini image models have no free tier.
 >
-> **Video generation (paid):** Kling v3 Std at $0.02/s via Replicate ($0.16 per 8s clip). VEO 3.1 opt-in backup requires Google Cloud billing.
+> **Video generation (paid):** Kling v3 Std at $0.02/s via Replicate ($0.16 per 8s clip). VEO 3.1, the opt-in backup, uses the same Replicate token.
 
 ### Test it
 
@@ -196,17 +196,9 @@ The image fallback chain is automatic: MCP → Direct Gemini API → Replicate. 
 </details>
 
 <details>
-<summary><b>🎬 Optional: VEO 3.1 video (Vertex AI, paid)</b></summary>
+<summary><b>🎬 Optional: VEO 3.1 video (Replicate, paid)</b></summary>
 
-VEO is the opt-in backup for video. For full VEO capabilities (Lite at $0.05/s, image-to-video, Scene Extension v2, GA `-001` IDs) you need a Vertex AI API key. Add three fields to `~/.creators-studio/config.json` (v4.2.2+; or `~/.banana/config.json` on older installs):
-
-```json
-{
-  "vertex_api_key": "...",
-  "vertex_project_id": "my-project-123",
-  "vertex_location": "us-central1"
-}
-```
+VEO is the opt-in backup for video. It runs through Replicate and needs only the Replicate token you already use for Kling. Google shut down VEO on its own API on 2026-10-22.
 
 Invoke via `/create-video generate "..." --provider veo --tier {lite|fast|standard}`.
 

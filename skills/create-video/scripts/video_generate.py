@@ -797,13 +797,14 @@ def _poll_operation(*, backend, operation_name, api_key, replicate_creds,
     return _poll_gemini_api(operation_name, api_key, interval, max_wait)
 
 
-def _output_path(out, output_name):
-    """Where to save the clip. Never an existing file, because a clip costs money to remake."""
+def _create_output(out, output_name):
+    """Open a new file for the clip. Never an existing one, because a clip costs money to remake."""
     stamp = datetime.now().strftime("%Y%m%d_%H%M%S_%f")
-    path = (out / f"{output_name or f'video_{stamp}'}.mp4").resolve()
-    if path.exists():  # it appeared while the clip was being made
-        path = path.with_name(f"{path.stem}_{stamp}.mp4")
-    return path
+    name = output_name or f"video_{stamp}"
+    try:
+        return open((out / f"{name}.mp4").resolve(), "xb")
+    except FileExistsError:  # it appeared while the clip was being made
+        return open((out / f"{name}_{stamp}.mp4").resolve(), "xb")
 
 
 def _save_video_gemini_api(response, output_dir, api_key=None, output_name=None):
@@ -839,11 +840,10 @@ def _save_video_gemini_api(response, output_dir, api_key=None, output_name=None)
 
     out = Path(output_dir)
     out.mkdir(parents=True, exist_ok=True)
-    output_path = _output_path(out, output_name)
 
     if b64:
         _progress({"status": "saving", "source": "base64"})
-        with open(output_path, "wb") as f:
+        with _create_output(out, output_name) as f:
             f.write(base64.b64decode(b64))
     else:
         _progress({"status": "downloading", "uri": uri})
@@ -854,7 +854,7 @@ def _save_video_gemini_api(response, output_dir, api_key=None, output_name=None)
         try:
             req = urllib.request.Request(download_url)
             with urllib.request.urlopen(req, timeout=120) as resp:
-                with open(output_path, "wb") as f:
+                with _create_output(out, output_name) as f:
                     while True:
                         chunk = resp.read(8192)
                         if not chunk:
@@ -863,7 +863,7 @@ def _save_video_gemini_api(response, output_dir, api_key=None, output_name=None)
         except (urllib.error.URLError, urllib.error.HTTPError) as e:
             _error_exit(f"Failed to download video: {e}")
 
-    return str(output_path)
+    return f.name
 
 
 def _save_video_replicate(output_url, output_dir, output_name=None):
@@ -876,7 +876,6 @@ def _save_video_replicate(output_url, output_dir, output_name=None):
     """
     out = Path(output_dir)
     out.mkdir(parents=True, exist_ok=True)
-    output_path = _output_path(out, output_name)
 
     _progress({
         "status": "downloading",
@@ -887,7 +886,7 @@ def _save_video_replicate(output_url, output_dir, output_name=None):
     try:
         req = urllib.request.Request(output_url)
         with urllib.request.urlopen(req, timeout=300) as resp:
-            with open(output_path, "wb") as f:
+            with _create_output(out, output_name) as f:
                 while True:
                     chunk = resp.read(8192)
                     if not chunk:
@@ -896,7 +895,7 @@ def _save_video_replicate(output_url, output_dir, output_name=None):
     except (urllib.error.URLError, urllib.error.HTTPError) as e:
         _error_exit(f"Failed to download Replicate video: {e}")
 
-    return str(output_path)
+    return f.name
 
 
 def _save_video(*, backend, poll_result, output_dir, api_key=None, output_name=None):
@@ -967,10 +966,8 @@ def main():
                              f"Options: kwaivgi/kling-v3-video (default, Kling v3 Std), "
                              f"google/veo-3.1 (VEO Standard via Replicate), "
                              f"google/veo-3.1-fast (VEO Fast via Replicate), "
-                             f"google/veo-3.1-lite (VEO Lite via Replicate), "
-                             f"veo-3.1-generate-preview / veo-3.1-fast-generate-preview "
-                             f"(Gemini preview API). Legacy Vertex IDs "
-                             f"(veo-3.1-*-generate-001) are accepted and auto-translated "
+                             f"google/veo-3.1-lite (VEO Lite via Replicate). Google's own "
+                             f"IDs (veo-3.1-*-generate-001 and -preview) are accepted and auto-translated "
                              f"to the Replicate slugs (deprecation warning, removed v4.3.0). "
                              f"(default: {DEFAULT_MODEL} via --provider auto)")
     parser.add_argument("--provider", default="auto",
@@ -986,7 +983,7 @@ def main():
                         help="VEO tier (used with --provider veo). 'lite' is cheapest "
                              "and recommended per spike 5 - Fast and Standard tier "
                              "premiums were imperceptible at 1fps sampling. "
-                             "(default: lite when --provider veo)")
+                             "(default: fast)")
     parser.add_argument("--first-frame", default=None, help="Path to first frame image")
     parser.add_argument("--last-frame", default=None, help="Path to last frame image")
     parser.add_argument("--reference-image", nargs="+", default=None,
@@ -1147,7 +1144,8 @@ def main():
             f"Valid: {sorted(valid_ratios)}."
         )
 
-    # Resolution validation (4K not available on Lite / Legacy / Kling)
+    if args.resolution == "4k":
+        args.resolution = "4K"
     if args.resolution not in VALID_RESOLUTIONS:
         _error_exit(f"Invalid resolution '{args.resolution}'. Valid: {sorted(VALID_RESOLUTIONS)}")
     if args.resolution == "4K":

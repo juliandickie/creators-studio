@@ -197,18 +197,16 @@ def _veo_cost(model, duration_seconds):
     return round(rate * duration_seconds, 4)
 
 
-def _sequence_resolution(plan, override=None):
-    """The resolution for every shot that does not set its own.
+def _shot_resolution(shot, plan, override=None):
+    """The resolution to make this shot at.
 
-    VEO Lite makes 1080p at 8 seconds only. One shorter shot takes the whole sequence to
-    720p, because clips of different sizes do not stitch.
+    VEO Lite makes 1080p at 8 seconds only. One shorter Lite shot takes every 1080p shot in
+    the sequence to 720p, because clips of different sizes do not stitch.
     """
-    resolution = plan.get("resolution") or DEFAULT_SEQUENCE_RESOLUTION
+    resolution = shot.get("resolution") or plan.get("resolution") or DEFAULT_SEQUENCE_RESOLUTION
     if resolution == "1080p" and any(
             "veo-3.1-lite" in _resolve_shot_model(s, plan, override=override)
             and s.get("duration", DEFAULT_SHOT_DURATION) != 8 for s in plan["shots"]):
-        _progress({"status": "resolution_downgraded", "from": "1080p", "to": "720p",
-                   "reason": "VEO Lite makes 1080p at 8 seconds only, and a shot is shorter"})
         return "720p"
     return resolution
 
@@ -911,7 +909,7 @@ def _build_review_sheet(plan, storyboard_dir, *, override_model=None, plan_path=
     shots = plan.get("shots", [])
     shot_count = len(shots)
     sequence_model = plan.get("model") or DEFAULT_SEQUENCE_MODEL
-    sequence_resolution = plan.get("resolution") or DEFAULT_SEQUENCE_RESOLUTION
+    sequence_resolution = _shot_resolution({}, plan)
 
     # Totals across the sequence.
     total_duration = sum(s.get("duration", DEFAULT_SHOT_DURATION) for s in shots)
@@ -947,7 +945,7 @@ def _build_review_sheet(plan, storyboard_dir, *, override_model=None, plan_path=
         duration = shot.get("duration", DEFAULT_SHOT_DURATION)
         shot_type = shot.get("type", "content") or "content"
         model = _resolve_shot_model(shot, plan, override=override_model)
-        resolution = shot.get("resolution") or sequence_resolution
+        resolution = _shot_resolution(shot, plan)
         use_interpolation = bool(shot.get("use_veo_interpolation"))
         per_shot_cost = _veo_cost(model, duration) or 0.0
         video_cost += per_shot_cost
@@ -1227,7 +1225,6 @@ def cmd_generate(args):
         _error_exit(f"Video generation script not found: {video_script}")
 
     override = QUALITY_TIER_MODELS.get(getattr(args, "quality_tier", None))
-    sequence_resolution = _sequence_resolution(plan, override)
 
     results = []
     total_cost = 0.0
@@ -1257,7 +1254,7 @@ def cmd_generate(args):
 
         duration = shot.get("duration", DEFAULT_SHOT_DURATION)
         model = _resolve_shot_model(shot, plan, override=override)
-        resolution = shot.get("resolution") or sequence_resolution
+        resolution = _shot_resolution(shot, plan, override)
 
         _progress({
             "status": "generating_clip",
@@ -1265,6 +1262,8 @@ def cmd_generate(args):
             "duration": duration,
             "model": model,
             "resolution": resolution,
+            **({"note": "720p to match a VEO Lite shot under 8 seconds"}
+               if resolution == "720p" and _shot_resolution(shot, plan | {"shots": []}) == "1080p" else {}),
             "mode": "first-frame-only" if use_interpolation else "first-and-last-frame",
         })
 

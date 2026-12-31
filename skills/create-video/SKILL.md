@@ -62,7 +62,7 @@ If user mentions a named character, product, or object:
 python3 ${CLAUDE_SKILL_DIR}/../create-image/scripts/assets.py list
 python3 ${CLAUDE_SKILL_DIR}/../create-image/scripts/assets.py show NAME
 ```
-Pass `reference_images[]` to VEO (up to 3 per shot). Append `consistency_notes` to the prompt. See `references/image-to-video.md`.
+Make a start frame from `reference_images[]` and pass it as `--first-frame`. VEO through Replicate takes no reference images here. Append `consistency_notes` to the prompt. See `references/image-to-video.md`.
 
 ### Step 4: Select Video Domain Mode
 
@@ -202,9 +202,8 @@ python3 ${CLAUDE_SKILL_DIR}/scripts/video_extend.py --input clip.mp4 --target-du
 |----------|-------|----------|---------|------|
 | **Default (everything)** | **`kwaivgi/kling-v3-video`** | **3-15s** | **Replicate (auto)** | **v3.8.0+ default. $0.16/8s at 1080p pro mode.** |
 | Instagram square | `kwaivgi/kling-v3-video` | 8s | Replicate | Kling is the ONLY plugin-registered model with 1:1 support |
-| Speed-critical iteration | `veo-3.1-lite-generate-001` | 4-8s | Vertex | ~2 min wall time vs Kling's 3-6 min - trade quality for speed |
-| VEO output comparison | `veo-3.1-lite-generate-001` | 4-8s | Vertex | Explicit VEO opt-in. **Warn user about spike 5 findings.** |
-| Reference-image guided | VEO any tier | 4-8s | Vertex | Kling does not support `referenceImages` |
+| Speed-critical iteration | `google/veo-3.1-lite` | 4-8s | Replicate | ~2 min wall time vs Kling's 3-6 min - trade quality for speed |
+| VEO output comparison | `google/veo-3.1-lite` | 4-8s | Replicate | Explicit VEO opt-in. **Warn user about spike 5 findings.** |
 | Scene Extension v2 | Not recommended | - | - | **Deprecated in v3.8.0**. Use Kling shot list instead. |
 
 **Need 4K?** No video model here makes it. Make the clip at 1080p and upscale it in a tool such as Topaz Video. VEO's old 4K was itself an AI upscale of a 1080p clip, and it went when Google shut down VEO on its own API on 2026-10-22.
@@ -220,11 +219,6 @@ v3.8.0 - always prefer Kling unless the user specifically requests VEO.
 the token is already in place - no new setup needed. Otherwise:
 `python3 skills/create-image/scripts/setup_mcp.py --replicate-key YOUR_TOKEN`.
 Get a token at https://replicate.com/account/api-tokens.
-
-**Vertex AI setup** (for opt-in VEO backup, 3 minutes, one-time): add
-`vertex_api_key`, `vertex_project_id`, and `vertex_location` to
-`~/.creators-studio/config.json`. See `references/veo-models.md` → Backend Availability
-for the bound-to-service-account API key creation steps.
 
 ## Audio Quick Guide
 
